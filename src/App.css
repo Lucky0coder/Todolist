@@ -531,3 +531,138 @@
 }
 
 
+
+/* ===== FOCUS TIMER ===== */
+
+.timer-section {
+  margin: 28px 0;
+  padding: 22px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.dark .timer-section {
+  background: rgba(15, 15, 35, 0.25);
+}
+
+.timer-heading {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.timer-phase {
+  margin: 12px 0 5px;
+  opacity: 0.75;
+}
+
+.timer-display {
+  font-size: 52px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  margin: 10px 0 18px;
+}
+
+.timer-controls {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.timer-button,
+.timer-reset {
+  padding: 10px 20px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  font: inherit;
+  transition: 0.25s;
+}
+.timer-button {
+  padding: 10px 20px;
+  border-radius: 12px;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  background: #6c63ff;
+  color: white;
+  transition: 0.25s;
+}
+
+.timer-reset {
+  background: transparent;
+  color: var(--text);
+}
+
+.timer-button:hover,
+.timer-reset:hover {
+  transform: translateY(-2px);
+}
+
+.timer-note {
+  font-size: 12px;
+  opacity: 0.65;
+  margin-top: 16px;
+}
+
+
+/* ===== SUBTASKS ===== */
+
+.subtask-section {
+  width: 100%;
+  padding-left: 30px;
+  margin-top: 12px;
+}
+
+.subtask-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+
+.subtask-item input {
+  cursor: pointer;
+}
+
+.subtask-done {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+
+.subtask-add-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.subtask-add-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+.subtask-add-button {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.subtask-add-button:hover {
+  transform: scale(1.05);
+}
+
