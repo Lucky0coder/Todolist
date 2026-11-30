@@ -1,6 +1,7 @@
 import { useState } from "react";
-import "./bg.css";
 import "./App.css";
+import "./bg.css";
+import mountain from "./Image/Screenshot 2026-11-30 180901.png";
 
 function App() {
   const [taskText, setTaskText] = useState("");
@@ -34,7 +35,10 @@ function App() {
   const today = new Date().toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 
   return (
-    <main className={`todo-page ${dark ? "dark" : "light"}`}>
+   <main
+  className={`todo-page ${dark ? "dark" : "light"}`}
+  style={{ "--wallpaper": `url(${mountain})` }}
+>
       <section className="todo-card">
         <header className="top-row">
           <div className="eyebrow">YOUR PERSONAL TASK SPACE</div>
