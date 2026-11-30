@@ -1,0 +1,56 @@
+.todo-page {
+  --panel: rgba(255,255,255,.88);
+  --panel-soft: rgba(247,249,252,.82);
+  --text: #20283a;
+  --muted: #6c778b;
+  --line: rgba(124,139,160,.24);
+  --accent: #425b86;
+  --accent-hover: #344b73;
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  padding: 36px 18px; color: var(--text); transition: color .2s ease;
+}
+.todo-page.dark { --panel: rgba(24,29,41,.91); --panel-soft: rgba(36,43,57,.88); --text: #edf2fa; --muted: #a8b3c6; --line: rgba(175,190,211,.2); --accent: #91add8; --accent-hover: #a9c2e7; }
+.todo-card { width: min(760px, 100%); background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 22px; padding: clamp(22px, 4vw, 38px); box-shadow: 0 18px 55px rgba(13,24,42,.18); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.top-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.eyebrow { font-size: 10px; font-weight: 800; letter-spacing: 1.8px; color: var(--muted); }
+.theme-button { border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; background: var(--panel-soft); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; transition: .2s; }
+.theme-button:hover { transform: translateY(-1px); }
+.todo-card h1 { text-align: center; margin: 14px 0 6px; font-size: clamp(27px, 4vw, 36px); letter-spacing: -.7px; }
+.today-date { text-align: center; color: var(--muted); margin-bottom: 27px; font-size: 13px; }
+.add-row { display: flex; gap: 9px; flex-wrap: wrap; }
+.add-row input, .search-input, .add-row select { min-width: 0; border: 1px solid var(--line); border-radius: 11px; padding: 12px 14px; font: inherit; background: var(--panel-soft); color: var(--text); outline: none; }
+.add-row input:focus, .search-input:focus, .add-row select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.add-row input { flex: 1; }
+.add-row select { cursor: pointer; }
+.add-button { border: 0; border-radius: 11px; background: var(--accent); color: white; font-weight: 700; padding: 12px 18px; cursor: pointer; transition: .2s; }
+.dark .add-button { color: #172236; }
+.add-button:hover { background: var(--accent-hover); transform: translateY(-1px); }
+.progress-section { margin: 24px 0; }
+.progress-labels { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 9px; }
+.progress-track { height: 8px; border-radius: 999px; overflow: hidden; background: var(--line); }
+.progress-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width .25s ease; }
+.tools-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.filters { display: flex; gap: 5px; }
+.filter-button { background: transparent; border: 1px solid var(--line); color: var(--muted); padding: 8px 12px; border-radius: 9px; cursor: pointer; font: inherit; font-size: 13px; transition: .2s; }
+.filter-button.selected { background: var(--accent); border-color: var(--accent); color: white; }
+.dark .filter-button.selected { color: #172236; }
+.search-input { flex: 1; max-width: 260px; }
+.task-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 9px; }
+.task-item { display: flex; align-items: center; gap: 12px; padding: 13px 14px; background: var(--panel-soft); border: 1px solid var(--line); border-radius: 12px; transition: .18s ease; }
+.task-item:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.task-label { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; cursor: pointer; }
+.task-label input { width: 17px; height: 17px; accent-color: var(--accent); flex-shrink: 0; }
+.task-text { overflow-wrap: anywhere; }
+.completed .task-text { text-decoration: line-through; color: var(--muted); }
+.priority-tag { font-size: 10px; font-weight: 800; padding: 5px 8px; border-radius: 7px; letter-spacing: .2px; }
+.priority-tag.low { background: rgba(52,150,100,.15); color: #258252; }
+.priority-tag.medium { background: rgba(220,160,40,.16); color: #a27312; }
+.priority-tag.high { background: rgba(215,70,70,.15); color: #c14848; }
+.delete-button { border: 0; background: transparent; font-size: 22px; line-height: 1; color: var(--muted); cursor: pointer; padding: 2px 5px; }
+.delete-button:hover { color: #d14d4d; }
+.empty-state { text-align: center; padding: 35px 12px; color: var(--muted); }
+.empty-state p { font-weight: 700; color: var(--text); margin: 8px 0; }
+.empty-state span { font-size: 13px; }
+.empty-icon { font-size: 28px; color: var(--accent); }
+.todo-footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 24px; }
+@media (max-width: 560px) { .add-row input { flex-basis: 100%; } .add-row select { flex: 1; } .tools-row { align-items: stretch; } .filters { width: 100%; } .filter-button { flex: 1; } .search-input { max-width: none; width: 100%; } .task-item { gap: 8px; } }
