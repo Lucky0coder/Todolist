@@ -5,7 +5,7 @@
   "description": "A cinematic focus timer, task queue and mission log.",
   "start_url": "/",
   "scope": "/",
-  "display": "standalone",
+  "display": "standalone", "launch_handler": { "client_mode": "focus-existing" },
   "background_color": "#020609",
   "theme_color": "#020609",
   "orientation": "any",

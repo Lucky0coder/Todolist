@@ -76,6 +76,18 @@ function sessionRecord(session, index) {
     requireValue(safeText(session.taskLabel), prefix + " has an invalid task label.");
     clean.taskLabel = session.taskLabel;
   }
+  if (safeTimestamp(session.startedAt)) clean.startedAt = session.startedAt;
+  if (["carry","done"].includes(session.outcome)) clean.outcome = session.outcome;
+  if (session.reflection != null) {
+    requireValue(isObject(session.reflection), "Invalid reflection.");
+    clean.reflection = {};
+    for (const field of ["worked","missed","next"]) {
+      const value = session.reflection[field];
+      if (value == null) continue;
+      requireValue(safeText(value), "Invalid reflection text.");
+      clean.reflection[field] = value;
+    }
+  }
   if (own(session, "id")) {
     requireValue(safeId(session.id), prefix + " has an invalid ID.");
     clean.id = session.id;
@@ -96,6 +108,14 @@ function settingsRecord(focus) {
   return { durations: { Focus: config.Focus, Break: config.Break }, goalMinutes };
 }
 
+function entries(items = [], missions = false) {
+  requireValue(Array.isArray(items), "Invalid journal.");
+  return items.map(({text,at,taskId}) => {
+    requireValue(safeText(text) && safeTimestamp(at), "Invalid journal entry.");
+    return missions ? {text,at,taskId:nullableId(taskId,"Invalid mission ID.")} : {text,at};
+  });
+}
+
 function focusRecord(focus) {
   requireValue(isObject(focus) && isObject(focus.timer) && Array.isArray(focus.sessions) &&
     focus.sessions.length <= 50000, "Focus history is invalid.");
@@ -105,9 +125,14 @@ function focusRecord(focus) {
     "Timer data is invalid.");
   return {
     ...settingsRecord(focus),
+    missions:entries(focus.missions,true),
+    notes:entries(focus.notes),
+    reviewEnd:safeTimestamp(focus.reviewEnd) ? focus.reviewEnd : null,
     selected: nullableId(focus.selected, "Selected task ID is invalid."),
     timer: {
       phase: timer.phase,
+      ...(safeTimestamp(timer.startedAt) ? {startedAt:timer.startedAt} : {}),
+      ...(safeText(timer.taskLabel) ? {taskLabel:timer.taskLabel} : {}),
       left: timer.left,
       deadline: timer.deadline ?? null,
       taskId: nullableId(timer.taskId, "Timer task ID is invalid."),
@@ -250,9 +275,17 @@ export function mergeOrbitBackup(current, incoming, { copySettings = false } = {
     sessionsAdded++;
   }
 
+  function mergeEntries(existing=[], imported=[]) {
+    const rows = [...existing,...imported.map(row => row.taskId == null ? row :
+      {...row,taskId:remap.get(String(row.taskId)) ?? row.taskId})];
+    return [...new Map(rows.map(row=>[JSON.stringify([row.at,row.text,row.taskId]),row])).values()]
+      .sort((a,b)=>b.at-a.at);
+  }
   const settingsCopied = copySettings && isIdle(current.focus);
   const focus = {
     ...current.focus,
+    notes:mergeEntries(current.focus.notes,incoming.focus.notes),
+    missions:mergeEntries(current.focus.missions,incoming.focus.missions),
     sessions,
     ...(settingsCopied ? {
       durations: { ...incoming.focus.durations },

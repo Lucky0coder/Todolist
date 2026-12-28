@@ -2,10 +2,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import SingleWindow from './SingleWindow.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    <SingleWindow><App /></SingleWindow>
   </StrictMode>,
 )
 
@@ -20,3 +21,8 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
   if (document.readyState === "complete") register();
   else window.addEventListener("load", register, { once: true });
 }
+
+window.addEventListener("pageshow", event => {
+  if (event.persisted) window.location.reload();
+});
+window.launchQueue?.setConsumer(() => window.focus());

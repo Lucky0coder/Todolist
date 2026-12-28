@@ -1,3 +1,5 @@
+import PulseDialog from "./PulseDialog";
+import { GoalPicker, ThoughtPad, Rest, MissionHistory } from "./Missions";
 import { createPortal } from "react-dom";
 
 import { useState, useEffect, useRef, useId, useMemo, useCallback } from "react";
@@ -383,6 +385,7 @@ function VoiceCheck({ running, remaining, reset, ultron, focusDuration, event })
 function App() {
   const [taskText, setTaskText] = useState("");
   const [taskDue, setTaskDue] = useState("");
+  const [pulseOpen,setPulseOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [focusView, setFocusView] = useState(false);
   const [modeShift, setModeShift] = useState(null);
@@ -409,6 +412,13 @@ function App() {
   const paused = !isRunning && left < durations[phase];
   const locked = phase === "Focus" && (isRunning || paused);
   const active = tasks.find(t => t.id === (locked ? taskId : selected));
+  const reviewIndex = phase === "Break" ? sessions.findIndex(s => s.end === focus.reviewEnd) : -1;
+  const review = phase === "Break" ? sessions[reviewIndex] : null;
+  const pending = Boolean(review && !review.outcome);
+  const needsGoal = phase === "Focus" && !locked && (!active || active.completed);
+  const changeSession = (index, patch) => setFocus(f => ({
+    ...f, sessions:f.sessions.map((s,i) => i === index ? {...s,...patch} : s)
+  }));
   const daily = sessions.filter(s => dayKey(s.end) === dayKey(now));
   const todayMinutes = daily.reduce((sum,session)=>sum+sessionMinutes(session),0);
   const goal = Number.isInteger(focus.goalMinutes) && focus.goalMinutes>=5 && focus.goalMinutes<=720 ? focus.goalMinutes : 60;
@@ -432,6 +442,7 @@ function App() {
   };
   useEffect(()=>{
     const shortcut=e=>{
+      if(document.querySelector(".pulse-panel[open]")) return;
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){
         e.preventDefault();setPaletteOpen(v=>!v)
       }
@@ -446,7 +457,6 @@ function App() {
     return { label: d.toLocaleDateString(undefined,{weekday:"short"}), date: localDate(d), minutes: dayTotals.get(dayKey(d)) || 0 };
   });
   const peakMinutes = Math.max(1,...week.map(d=>d.minutes));
-  const recentSessions = [...sessions].sort((a,b)=>b.end-a.end).slice(0,8);
 
   const switchMode = target => {
     if (target === ultron) return;
@@ -550,11 +560,10 @@ function App() {
   const addQuickTask = (name, due="") => {
     const text=String(name||"").trim().slice(0,2000);
     if(!text)return;
-    setTasks(items=>{
-      let id=Date.now();
-      while(items.some(t=>t.id===id))id++;
-      return [...items,{id,text,completed:false,subtasks:[],...(validDate(due)?{dueDate:due}:{})}];
-    });
+    let id=Date.now();
+    while(tasks.some(t=>t.id===id))id++;
+    setTasks(items=>[...items,{id,text,completed:false,subtasks:[],...(validDate(due)?{dueDate:due}:{})}]);
+    return id;
   };
   const addTask = () => {
     if(!taskText.trim())return;
@@ -563,8 +572,29 @@ function App() {
     setTaskDue("");
   };
 
+  function recordCompletion(task) {
+    const entry = {taskId:task.id, text:task.text, at:Date.now()};
+    setFocus(f => ({...f, missions:[entry,...(f.missions || [])]}));
+  }
+
+  function decide(done) {
+    const task = tasks.find(t => t.id === review.taskId);
+    let next = null;
+    if (done) {
+      if (!task?.completed) recordCompletion(task || {id:review.taskId,text:review.taskLabel});
+      setTasks(items => items.map(t => t.id === review.taskId ? {...t,completed:true} : t));
+    } else {
+      next = task ? task.id : addQuickTask(review.taskLabel);
+      if (task?.completed) setTasks(items=>items.map(t=>t.id===task.id?{...t,completed:false}:t));
+    }
+    changeSession(reviewIndex, {outcome:done ? "done" : "carry"});
+    setFocus(f => ({...f,selected:next}));
+  }
+
   // Complete main task
   const toggleTask = (id) => {
+    const item = tasks.find(t=>t.id===id);
+    if (!item.completed) recordCompletion(item);
     if (selected === id) choose(id);
     setTasks(
       tasks.map((task) =>
@@ -578,6 +608,10 @@ function App() {
   // Delete main task
   const deleteTask = (id) => {
     if (selected === id) choose(id);
+    const deleted = tasks.find(t => t.id === id);
+    if (deleted?.completed && !focus.missions?.some(m => m.taskId === id)) {
+      setFocus(f => ({...f,missions:[...(f.missions || []),{taskId:id,text:deleted.text,at:0}]}));
+    }
     setTasks(tasks.filter((task) => task.id !== id));
   };
 
@@ -680,9 +714,9 @@ function App() {
       const end = deadline ?? now;
       const history = [...f.sessions];
       if (phase === "Focus") {
-        history.push({ end, taskId, minutes: getDurations(f.durations).Focus / 60000, taskLabel: tasks.find(t=>t.id===taskId)?.text || "Open focus" });
+        history.push({ end, taskId, startedAt:timer.startedAt, minutes: getDurations(f.durations).Focus / 60000, taskLabel: timer.taskLabel || tasks.find(t=>t.id===taskId)?.text || "Open focus" });
       }
-      return { ...f, sessions: history, timer: { ...initial, phase: next, left: getDurations(f.durations)[next] } };
+      return { ...f, sessions: history, reviewEnd:phase === "Focus" ? end : null, timer: { ...initial, phase: next, left: getDurations(f.durations)[next] } };
     });
   }, [remaining, timer, phase, deadline, now, taskId]);
 
@@ -693,18 +727,24 @@ function App() {
   }, [phase]);
 
   const updateTimer = value => setFocus(f => ({ ...f, timer: value }));
+  const requestChoice = () => {
+    window.focus();
+    document.querySelector(pending ? ".rest button" : ".goal-picker :is(select,input)")?.focus();
+  };
   const startTimer = () => {
+    if (pending || needsGoal) return requestChoice();
     const start = Date.now();
     setNow(start);
     if (!paused) setVoiceEvent({kind:phase === "Focus" ? "start" : "break"});
-    updateTimer({ ...timer, deadline: start + left, taskId: paused ? taskId : selected });
+    updateTimer({ ...timer, deadline: start + left, taskId: paused ? taskId : selected,
+      startedAt:paused ? timer.startedAt : start, taskLabel:paused ? timer.taskLabel : active?.text });
   };
   const pauseTimer = () => {
     const rest = deadline - Date.now();
     if (rest <= 0) setNow(Date.now());
     else updateTimer({ ...timer, left: rest, deadline: null });
   };
-  const resetTimer = () => updateTimer({ ...initial, left:durations.Focus });
+  const resetTimer = () => pending ? requestChoice() : updateTimer({ ...initial, left:durations.Focus });
   const restoreData = restored => {
     if(!restored || !Array.isArray(restored.tasks) || !restored.focus) return;
     setTasks(restored.tasks);
@@ -721,6 +761,7 @@ function App() {
     setTimeout(()=>{const log=document.querySelector(".mission-log");if(log){log.open=true;log.scrollIntoView({block:"nearest",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})}},60);
   };
   const commandActions = [
+    {id:"pulse",label:"Open Pulse audio visualizer",subtitle:"Local microphone or computer audio",keywords:"sound motion",run:()=>setPulseOpen(true)},
     {id:"timer",label:isRunning?"Pause timer":paused?"Resume timer":"Start focus timer",subtitle:"Focus controls",keywords:"start pause resume countdown",run:isRunning?pauseTimer:startTimer},
     {id:"reset",label:"Reset focus timer",subtitle:"Return to full focus duration",run:resetTimer},
     {id:"jarvis",label:"Switch to J.A.R.V.I.S.",subtitle:"Cyan interface",keywords:"jarvis blue mode",run:()=>switchMode(false)},
@@ -758,13 +799,13 @@ function App() {
   const controls = (
 <div className="timer-controls">
             <button className="timer-button" onClick={isRunning ? pauseTimer : startTimer}>
-              {isRunning ? "Pause" : paused ? "Resume" : "Start"}
+              {isRunning ? "Pause" : paused ? "Resume" : needsGoal ? "Choose goal" : pending ? "Review" : phase === "Break" ? "Start break" : "Start"}
             </button>
             <button
               className="timer-reset"
               onClick={resetTimer}
             >
-              ↻ Reset
+              {phase === "Break" ? "Skip break" : "↻ Reset"}
             </button>
           </div>
   );
@@ -799,19 +840,26 @@ function App() {
             ORBIT
           </h1>
           <p className="today-date">{today}</p>
+          <button className="pulse-toggle" aria-haspopup="dialog" aria-label="Open Pulse audio visualizer" onClick={()=>setPulseOpen(true)}>
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M2 8v2M5.5 5v8M9 2v14M12.5 6v6M16 8v2"/></svg>Pulse
+          </button>
           <button type="button" className="command-toggle" aria-label="Open command palette" onClick={()=>setPaletteOpen(true)}><span>Commands</span><kbd>Ctrl K</kbd></button>
           <VoiceCheck key={ultron ? "ultron" : "jarvis"} ultron={ultron} running={isRunning && phase === "Focus" && remaining > 0} remaining={remaining} reset={!locked} focusDuration={durations.Focus} event={voiceEvent} />
           {modes}
         </header>
+        {pulseOpen && <PulseDialog phase={phase} clock={clock} onClose={()=>setPulseOpen(false)}/>}
         {storageError && <p role="alert">Storage unavailable. Changes may not persist.</p>}
         <div className="workspace">
+        {review && <Rest session={review} decide={decide} change={patch=>changeSession(reviewIndex,patch)}/>}
         <section className="timer-section" id="timer" aria-label="Focus timer" data-running={isRunning}>
           <div className="station">
           <div className="target">
             <small>{locked ? "Current task" : "Next task"}</small>
-            <strong>{active?.text ?? (locked ? "Open focus" : "Choose a task")}</strong>
+            {needsGoal ? <GoalPicker tasks={tasks} select={choose} create={text=>choose(addQuickTask(text))}/> :
+              <strong>{phase === "Break" ? "Take a breather" : active?.text ?? timer.taskLabel ?? "Open focus"}</strong>}
           </div>
           {controls}
+          <ThoughtPad notes={focus.notes || []} update={notes=>setFocus(f=>({...f,notes}))}/>
           <button className="focus-view-toggle" onClick={toggleFocusView} aria-pressed={focusView}>{focusView ? "Exit focus view" : "Focus view"}</button>
           <button className="float" onClick={openMini} aria-pressed={!!mini}>
             <svg width="18" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1" y="1" width="16" height="14" rx="2"/><path fill="currentColor" d="M8 8H14V12H8Z"/></svg>
@@ -872,11 +920,8 @@ function App() {
               <h3>Last 7 days</h3>
               <div className="week-chart" role="list">{week.map(d=><div key={d.date} role="listitem" className="week-day" title={d.date+": "+d.minutes+" minutes"}><span>{d.minutes}</span><div className="bar-track"><i style={{height:(d.minutes/peakMinutes*100)+"%"}} /></div><small>{d.label}</small></div>)}</div>
             </section>
-            <section aria-label="Recent focus sessions">
-              <h3>Recent sessions</h3>
-              {recentSessions.length ? <ul>{recentSessions.map((session,i)=><li key={session.end+":"+i}><span>{session.taskLabel || tasks.find(t=>t.id===session.taskId)?.text || "Open focus"}<small>{new Date(session.end).toLocaleDateString(undefined,{month:"short",day:"numeric"})} {new Date(session.end).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</small></span><b>{sessionMinutes(session)} min</b></li>)}</ul> : <p>No completed sessions yet.</p>}
-            </section>
           </div>
+          <MissionHistory sessions={sessions} tasks={tasks} archive={focus.missions || []} today={todayKey} change={changeSession}/>
         </details>
         <section className="queue" id="queue">
         <h2>Tasks <small>{total - completed} open / {dueSoon.length} due</small></h2>
