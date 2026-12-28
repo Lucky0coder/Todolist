@@ -58,14 +58,117 @@ function Reactor({ fraction, ultron }) {
   </svg>
 }
 
+// A short-lived, deterministic nanotech swarm. It never alters the timer or stored user data.
+function NanoSwarm({ target }) {
+  const canvas = useRef(null);
+  useEffect(() => {
+    const el = canvas.current, ctx = el?.getContext("2d", { alpha:true });
+    if (!ctx) return;
+    const width = el.clientWidth, height = el.clientHeight;
+    if (!width || !height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    el.width = Math.round(width*dpr); el.height = Math.round(height*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const cx=width/2, cy=height/2, radius=Math.min(width,height)*.294, tau=Math.PI*2;
+    const count = width < 680 ? 850 : 1200;
+    let seed=target?480127:710513;
+    const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+    const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+    const lerp=(a,b,t)=>a+(b-a)*t;
+    const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+    const polygon=(a)=>Math.cos(Math.PI/6)/Math.cos(((a+Math.PI/6)% (Math.PI/3)+Math.PI/3)%(Math.PI/3)-Math.PI/6);
+    const point=(a,band,isUltron,offset)=>{
+      if(band<.51) return (isUltron?.89:.88)+offset*.065;
+      if(band<.71) return (isUltron?.75:.74)+offset*.035;
+      if(band<.90) return (isUltron?.98*polygon(a):.98)+offset*.034;
+      return (isUltron?.59*polygon(a):.57)+offset*.035;
+    };
+    const particles=Array.from({length:count},(_,i)=>{
+      const a=rand()*tau, band=rand(), q=rand()-.5;
+      const source=point(a,band,!target,q);
+      const seats=target?6:12;
+      const seam=Math.round(a/tau*seats)*tau/seats;
+      const b=(band>.71 && band<.90)?seam+(rand()-.5)*.22:a+(rand()-.5)*.065;
+      const dest=point(b,band,target,q);
+      return {a,b,source,dest,band,q,delay:(a/tau)*.105+rand()*.058,twist:(target?-1:1)*(1.15+rand()*1.9),orbit:1.13+rand()*.45,phase:rand()*tau,scale:(i<130?2.2+rand()*2.2:.55+rand()*1.7),large:i<130,glint:rand(), px:null,py:null};
+    });
+    const sourceColor=target?[79,242,255]:[255,73,93];
+    const targetColor=target?[255,53,77]:[66,232,255];
+    const duration=3250;let start=null,frame=0, stopped=false;
+    const paint=(stamp)=>{
+      if(stopped)return;
+      if(start===null)start=stamp;
+      const t=Math.min(1,(stamp-start)/duration);
+      ctx.clearRect(0,0,width,height);
+      const energy=Math.sin(Math.PI*Math.min(1,t))*Math.sin(Math.PI*Math.min(1,t));
+      // A soft, continuous field behind the solid platelets, not a full-screen flash.
+      if(energy>.015){
+        const haze=ctx.createRadialGradient(cx,cy,radius*.55,cx,cy,radius*1.68);
+        haze.addColorStop(0,"rgba(0,0,0,0)");
+        haze.addColorStop(.43,target?"rgba(255,45,67,"+(energy*.10)+")":"rgba(50,219,255,"+(energy*.095)+")");
+        haze.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=haze;ctx.fillRect(0,0,width,height);
+      }
+      for(const p of particles){
+        const tt=Math.max(0,Math.min(1,(t-p.delay*.65)/(1-p.delay*.60)));
+        const release=smooth(tt/.28), travel=smooth((tt-.13)/.48), lock=smooth((tt-.49)/.42);
+        const orbitWeight=Math.sin(Math.PI*Math.min(1,Math.max(0,(tt-.07)/.82)));
+        const spin=p.twist*travel*(1-lock);
+        const theta=p.a+delta(p.a,p.b)*lock+spin;
+        const ripple=Math.sin(p.phase+tt*11)*.10*orbitWeight;
+        const r=lerp(lerp(p.source,p.orbit,release),p.dest,lock)+ripple;
+        const curl=(target?-1:1)*Math.sin(p.phase+tt*8)*radius*.12*orbitWeight;
+        const x=cx+Math.cos(theta)*radius*r+Math.sin(theta)*curl;
+        const y=cy+Math.sin(theta)*radius*r-Math.cos(theta)*curl;
+        const hue=smooth((tt-.23)/.46);
+        const rgb=sourceColor.map((v,i)=>Math.round(lerp(v,targetColor[i],hue)));
+        const fade=smooth(tt/.15)*(1-smooth((tt-.88)/.12));
+        const alpha=fade*(.48+p.glint*.42);
+        if(alpha<.008)continue;
+        const color="rgb("+rgb.join(",")+")";
+        // Velocity tails turn drifting platelets into coherent nanite streams.
+        if(p.px!==null && orbitWeight>.12 && (p.large||p.glint>.73)){
+          ctx.globalAlpha=alpha*orbitWeight*.48;ctx.strokeStyle=color;ctx.lineWidth=p.large?1.15:.58;
+          ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(p.px-x)*3.2,y+(p.py-y)*3.2);ctx.stroke();
+        }
+        p.px=x;p.py=y;
+        ctx.save();ctx.translate(x,y);ctx.rotate(theta+Math.PI/2+p.phase*(1-lock)*.42);
+        ctx.globalAlpha=alpha;
+        if(p.large){
+          const k=p.scale*(.82+orbitWeight*.32);
+          // Graphite micro-plates have a bevel and an emissive leading edge.
+          ctx.fillStyle=target?"#2a151b":"#0e2632";ctx.strokeStyle=color;ctx.lineWidth=.7;
+          ctx.beginPath();ctx.moveTo(-k,-k*.53);ctx.lineTo(k*.85,-k*.53);ctx.lineTo(k,k*.2);ctx.lineTo(k*.47,k*.6);ctx.lineTo(-k*.9,k*.52);ctx.closePath();ctx.fill();ctx.stroke();
+          ctx.globalAlpha=alpha*.68;ctx.fillStyle=color;ctx.fillRect(-k*.65,-k*.33,k*1.1,.75);
+        }else{
+          ctx.fillStyle=color;ctx.fillRect(-p.scale*.7,-p.scale*.36,p.scale*1.55,p.scale*.72);
+        }
+        ctx.restore();
+      }
+      // Three precise energy fronts travel with the assembly, then disappear.
+      if(t>.18 && t<.89){
+        const v=smooth((t-.18)/.71);
+        ctx.globalAlpha=(1-Math.abs(v-.5)*2)*.33;ctx.lineWidth=.8;
+        ctx.strokeStyle=target?"#ff526d":"#6df2ff";
+        for(let j=0;j<3;j++){let rr=radius*(1.55-.65*v)-j*10;ctx.beginPath();ctx.arc(cx,cy,Math.max(1,rr),v*tau+j*.6,v*tau+j*.6+Math.PI*.95);ctx.stroke()}
+      }
+      ctx.globalAlpha=1;
+      if(t<1)frame=requestAnimationFrame(paint);
+    };
+    frame=requestAnimationFrame(paint);
+    return ()=>{stopped=true;cancelAnimationFrame(frame);ctx.clearRect(0,0,width,height)};
+  },[target]);
+  return <canvas className="nano-field" ref={canvas} aria-hidden="true"/>;
+}
+
 function ModeHandoff({ shift }) {
   const takeover = shift.target;
-  const stages = takeover ? ["AUTHORITY REVOKED", "OVERRIDE IN PROGRESS", "ULTRON ONLINE"] : ["COUNTERMEASURES ACTIVE", "RESTORING PROTOCOL", "J.A.R.V.I.S. ONLINE"];
+  const stages = takeover ? ["NANITES RELEASED", "SWARM RECONFIGURATION", "ULTRON ONLINE"] : ["RECALLING NANITES", "REBUILDING CORE", "J.A.R.V.I.S. ONLINE"];
   const direction = takeover ? "to-ultron" : "to-jarvis";
   return <div className={"mode-handoff mk2 "+direction} style={{"--handoff-x":shift.x+"px","--handoff-y":shift.y+"px","--handoff-size":shift.size+"px"}} aria-hidden="true">
     <div className="handoff-sweep"/>
     <div className="handoff-diagnostic"><i/><i/><i/><i/></div>
     <div className="handoff-engine">
+      <NanoSwarm target={takeover}/>
       <svg viewBox="0 0 400 400" fill="none" stroke="currentColor">
         <g className="engine-rings">
           <circle cx="200" cy="200" r="186" strokeWidth="1" strokeDasharray="2 5"/>
@@ -300,7 +403,7 @@ function App() {
   };
   useEffect(() => {
     if (!modeShift) return;
-    const timerId = setTimeout(()=>setModeShift(null), 2200);
+    const timerId = setTimeout(()=>setModeShift(null), 3400);
     return () => clearTimeout(timerId);
   }, [modeShift]);
 
