@@ -494,32 +494,59 @@ summary:hover { color:var(--a) }
 @media(prefers-reduced-motion:reduce){.handoff-active .timer-section .dial:after{display:none!important}}
 
 
-/* One in-place morph: the same frame clock drives geometry and the entire HUD palette. */
-.jarvis,.ultron { --flow-mode:0; --a:color-mix(in hsl increasing hue,#62f4ff,#ff7278 calc(var(--flow-mode)*100%)); --b:color-mix(in hsl increasing hue,#1badff,#ff344b calc(var(--flow-mode)*100%)); --dim:color-mix(in srgb,#a0bac9,#cfafb4 calc(var(--flow-mode)*100%)); --glow:color-mix(in hsl increasing hue,#22ccff,#ff2d3d calc(var(--flow-mode)*100%)); --round:calc(12px - 9px*var(--flow-mode)); }
-.ultron { --flow-mode:1; }
-.todo-page,.mini,.dial { transition:none }
-.dial > .flow-reactor { animation:none; transform-origin:center center; }
-.dial .rotor,.ultron .dial .rotor { animation-direction:normal; }
-.timer-section:after,.ultron .timer-section:after { transform:skewX(calc(-18deg*var(--flow-mode))); width:calc(100% - 15%*var(--flow-mode)); justify-self:center; }
-.target small:before,.today>small:before,.ultron .target small:before,.ultron .today>small:before { height:calc(2px + 8px*var(--flow-mode)); transform:skewX(calc(-25deg*var(--flow-mode))); background:var(--a); box-shadow:0 0 9px var(--a); }
+
+/* Core fusion. A browser-native transition in one inherited material coordinate.
+   No animation canvas, React frame updates, independent timers or screen-covering layer. */
+@property --flow-mode { syntax:"<number>"; inherits:true; initial-value:0 }
+.jarvis,.ultron {
+ --flow-mode:0; --fusion-time:1050ms; --fusion-ease:cubic-bezier(.33,0,.24,1);
+ --fusion-energy:calc(4 * var(--flow-mode) * (1 - var(--flow-mode)));
+ --a:color-mix(in hsl increasing hue,#62f4ff,#ff7278 calc(var(--flow-mode)*100%));
+ --b:color-mix(in hsl increasing hue,#1badff,#ff344b calc(var(--flow-mode)*100%));
+ --dim:color-mix(in srgb,#a0bac9,#cfafb4 calc(var(--flow-mode)*100%));
+ --glow:color-mix(in hsl increasing hue,#22ccff,#ff2d3d calc(var(--flow-mode)*100%));
+ --round:calc(12px - 9px*var(--flow-mode));
+}
+.ultron { --flow-mode:1 }
+.todo-page,.mini { transition:--flow-mode var(--fusion-time) var(--fusion-ease); }
+.dial { transition:none }
+.todo-page :is(button,input,select),.mini :is(button,input,select) { transition:none }
+.dial > .flow-reactor { animation:none; transform-origin:center center; transform:perspective(690px) rotateY(calc(13deg*var(--fusion-energy))) rotateX(calc(-5deg*var(--fusion-energy))) scale(calc(1 + .026*var(--fusion-energy))); }
+.dial .rotor,.ultron .dial .rotor { animation-direction:normal }
+.material-shell { transform-origin:160px 160px; transform:rotate(calc(8deg*var(--fusion-energy))) }
+.material-retract { opacity:calc(1 - var(--flow-mode)); transform:translateX(calc(-22px*var(--flow-mode))) }
+.material-face,.material-fin,.material-inner,.material-facet { transition:d var(--fusion-time) var(--fusion-ease) }
+.material-face { opacity:calc(.65 + .35*var(--flow-mode)) }
+.material-fin { fill:currentColor; fill-opacity:var(--flow-mode) }
+.material-inner,.material-ridge { opacity:calc(.6*var(--flow-mode)) }
+.material-facet { opacity:calc(.72*var(--flow-mode)) }
+.material-cells { transform-origin:308px 160px; transform:scaleY(calc(.055 + .945*var(--flow-mode))); opacity:calc(.5*var(--flow-mode) + .65*var(--fusion-energy)) }
+.material-pin { opacity:calc(1 - var(--flow-mode)); transform-origin:322px 160px; transform:scale(calc(1 - var(--flow-mode))) }
+.ultron .material-plate:not(.material-retract) .material-face { d:path("M304 92L315 103L315 217L304 228") }
+.ultron .material-plate:not(.material-retract) .material-fin { d:path("M310 126L304 134L304 186L310 194Z") }
+.ultron .material-plate:not(.material-retract) .material-inner { d:path("M249 118L255 124L255 196L249 202") }
+.ultron .material-plate:not(.material-retract) .material-facet { d:path("M304 92L315 103L315 217L304 228Z") }
+.material-outer-dash,.material-charge,.material-inner-dash { transition:stroke-dasharray var(--fusion-time) var(--fusion-ease) }
+.ultron .material-outer-dash { stroke-dasharray:42 18 42 18 }
+.ultron .material-charge { stroke-dasharray:11 1 }
+.ultron .material-inner-dash { stroke-dasharray:34 26 }
+.timer-section:after,.ultron .timer-section:after { transform:skewX(calc(-18deg*var(--flow-mode))) scaleX(calc(1 - .15*var(--flow-mode))); width:100%; justify-self:center }
+.target small:before,.today>small:before,.ultron .target small:before,.ultron .today>small:before { height:2px; transform:skewX(calc(-25deg*var(--flow-mode))) scaleY(calc(1 + 4*var(--flow-mode))); background:var(--a); box-shadow:0 0 9px var(--a) }
 .jarvis .settings,.jarvis .cue,.ultron .settings,.ultron .cue { background:color-mix(in srgb,#07151b,#16090c calc(var(--flow-mode)*100%)); }
 .jarvis .command-palette,.ultron .command-palette { background:color-mix(in srgb,#071319,#100608 calc(var(--flow-mode)*100%)); }
-[data-flow-active] .flow-reactor .charge { filter:drop-shadow(0 0 6px var(--a)); }
-[data-flow-active] .flow-nanites { filter:drop-shadow(0 0 4px var(--a)); }
 .flow-logo .mark-jarvis { opacity:calc(1 - var(--flow-mode)); transform:rotate(calc(24deg*var(--flow-mode))); transform-origin:center }
 .flow-logo .mark-ultron { opacity:var(--flow-mode); transform:rotate(calc(-24deg*(1 - var(--flow-mode)))); transform-origin:center }
-@media(prefers-reduced-motion:reduce) { .flow-reactor { transform:none!important; } }
-
-/* The environmental transformation travels from the existing dial through the live HUD. */
-.nano-sweep-screen { position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; z-index:3; opacity:0; }
-.nano-sweep-screen[data-nano-active] { opacity:1; }
-.todo-page :is(.top-row,.station,.today,.mission-log,.queue,.orbit-tools) {
- --nano-sample:var(--nano-local,var(--flow-mode));
- --a:color-mix(in hsl increasing hue,#62f4ff,#ff7278 calc(var(--nano-sample)*100%));
- --b:color-mix(in hsl increasing hue,#1badff,#ff344b calc(var(--nano-sample)*100%));
- --dim:color-mix(in srgb,#a0bac9,#cfafb4 calc(var(--nano-sample)*100%));
- --glow:color-mix(in hsl increasing hue,#22ccff,#ff2d3d calc(var(--nano-sample)*100%));
- --round:calc(12px - 9px*var(--nano-sample));
+.modes button:first-child { --fusion-selected:calc(1 - var(--flow-mode)) }
+.modes button:last-child { --fusion-selected:var(--flow-mode) }
+.modes button:is([aria-pressed=true],[aria-pressed=false]) {
+ background:color-mix(in srgb,var(--glow) calc(16%*var(--fusion-selected)),transparent);
+ border-color:color-mix(in srgb,var(--glow) calc(54%*var(--fusion-selected)),transparent);
+ color:color-mix(in srgb,var(--dim),var(--a) calc(100%*var(--fusion-selected)));
+ box-shadow:inset 0 0 13px color-mix(in srgb,var(--glow) calc(24%*var(--fusion-selected)),transparent);
 }
-[data-flow-active] :is(button,input) { transition:none; }
-@media(prefers-reduced-motion:reduce){.nano-sweep-screen { display:none!important }}
+/* The actual material boundaries of the dashboard energize with the same value. */
+.top-row,.queue,.mission-log,.orbit-tools { border-color:color-mix(in srgb,var(--glow) calc(24% + 18%*var(--fusion-energy)),transparent) }
+@media(prefers-reduced-motion:reduce){
+ .todo-page,.mini,.material-face,.material-fin,.material-inner,.material-facet,.material-outer-dash,.material-charge,.material-inner-dash { transition:none!important }
+ .flow-reactor { transform:none!important }
+}
