@@ -4,6 +4,7 @@ const PREFIX = "orbit-app-";
 const CACHE = PREFIX + RELEASE;
 const STATIC = [
   "/manifest.webmanifest", "/orbit-icon.svg", "/orbit-icon-192.png", "/orbit-icon-512.png",
+  "/liquid-chrome-mercury-v1.webp",
   "/Jarvis-A.wav", "/Jarvis-Break.wav", "/Jarvis-Finish.wav", "/Jarvis-Start.wav", "/jarvis-voice-v2.wav",
   "/Ultron-A3-DesignFlaw.wav", "/Ultron-A3-Freedom.wav", "/Ultron-A3.wav",
   "/Ultron-Break.wav", "/Ultron-Finish.wav", "/Ultron-Start.wav", "/ultron-voice-v2.wav"
@@ -25,7 +26,7 @@ async function cachePage(cache, response) {
   const unique = [...new Set(assets)];
   if (!unique.some(path => /\.js(?:\?|$)/.test(path))) throw new Error("Orbit build assets missing");
   await Promise.all(unique.map(async url => {
-    if (await cache.match(url)) return;
+    if (await cache.match(url, {ignoreVary:true})) return;
     const file = await fetch(new Request(url, {cache:"reload"}));
     if (!file.ok) throw new Error("Orbit asset unavailable: " + url);
     await cache.put(url, file);
@@ -77,7 +78,11 @@ async function navigation(request) {
 
 async function cachedAsset(request) {
   const cache = await existingCache();
-  const stored = await cache?.match(request);
+  // These are only exact-URL, same-origin public build assets or known
+  // static files. Vite may send Vary: Origin for scripts/styles; the
+  // precache fetch and module request have different Origin headers.
+  // Match the immutable public bytes while preserving the complete URL.
+  const stored = await cache?.match(request.url, {ignoreVary:true});
   if (stored) return stored;
   const response = await fetch(request);
   if (cache && response.ok && response.status === 200) await cache.put(request, response.clone());

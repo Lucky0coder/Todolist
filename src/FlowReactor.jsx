@@ -1,5 +1,22 @@
 import {useEffect,useId,useRef} from "react";
 
+function moltenBand(){
+ const pts=Array.from({length:24},(_,i)=>{
+  const a=i*Math.PI/12,r=121+5*Math.sin(6*a+.6)+2.4*Math.sin(3*a-.8);
+  return [160+r*Math.cos(a),160+r*Math.sin(a)];
+ });
+ const f=n=>n.toFixed(2);
+ let d="M"+pts[0].map(f).join(" ");
+ for(let i=0;i<pts.length;i++){
+  const a=pts[(i+pts.length-1)%pts.length],b=pts[i],c=pts[(i+1)%pts.length],e=pts[(i+2)%pts.length];
+  const u=[b[0]+(c[0]-a[0])/6,b[1]+(c[1]-a[1])/6],v=[c[0]-(e[0]-b[0])/6,c[1]-(e[1]-b[1])/6];
+  d+="C"+u.map(f).join(" ")+" "+v.map(f).join(" ")+" "+c.map(f).join(" ");
+ }
+ return d+"Z";
+}
+const moltenPath=moltenBand();
+
+
 // The browser animates a single inherited material value; nothing rerenders per frame.
 // The same SVG path nodes remain mounted and morph from twelve plates to six.
 export default function FlowReactor({fraction}) {
@@ -72,6 +89,11 @@ export default function FlowReactor({fraction}) {
    <circle className="material-charge" cx="160" cy="160" r="122" pathLength="360" strokeWidth="10" strokeDasharray="3.4 .6" opacity=".16"/>
    <g clipPath={"url(#"+clipId+")"}>
     <circle className="material-charge charge" cx="160" cy="160" r="122" pathLength="360" strokeWidth="10" strokeDasharray="3.4 .6"/>
+    <g className="liquid-core-band" fill="none">
+      <path d={moltenPath} stroke="currentColor" strokeWidth="17" strokeOpacity=".28"/>
+      <path d={moltenPath} stroke={"url(#"+liquidId+")"} strokeWidth="11.8" strokeLinecap="round"/>
+      <path d={moltenPath} stroke="#f0feff" strokeWidth="2.2" strokeOpacity=".50" strokeLinecap="round"/>
+    </g>
     <circle cx="160" cy="160" r="113" strokeWidth="1.5"/>
    </g>
    <circle cx="160" cy="160" r="101" opacity=".45" strokeDasharray="1 2"/>

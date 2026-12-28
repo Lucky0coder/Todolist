@@ -7,6 +7,7 @@ import "./App.css";
 import "./bg.css";
 import CommandPalette from "./CommandPalette";
 import FlowReactor from "./FlowReactor";
+import LiquidSurface from "./LiquidSurface";
 import InstallPrompt from "./InstallPrompt";
 import OrbitBackup from "./OrbitBackup";
 
@@ -608,6 +609,7 @@ function App() {
     <main
       className={`todo-page ${ultron ? "ultron" : "jarvis"}${focusView ? " focus-view" : ""}`}
     >
+      <LiquidSurface/>
       <section className="todo-card">
 
         {/* HEADER */}
