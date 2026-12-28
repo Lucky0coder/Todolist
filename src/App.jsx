@@ -102,9 +102,12 @@ function VoiceCheck({ running, remaining, reset, ultron }) {
   const mode = ultron ? "ultron" : "jarvis";
   const profile = VOICE_PROFILES[mode];
   const [voices, setVoices] = useState([]);
-  const [selected, setSelected] = useState(() => { try { return localStorage.getItem("orbit-voice-" + mode) || ""; } catch { return ""; } });
+  const [selected, setSelected] = useState(() => { try { return localStorage.getItem("orbit-voice-v2-" + mode) || ""; } catch { return ""; } });
+  const audioRef = useRef(null);
   const preferred = preferredVoices(voices);
-  const voice = preferred.candidates.find(v => (v.voiceURI || v.name) === selected) || preferred[mode];
+  const voice = preferred.candidates.find(v => (v.voiceURI || v.name) === selected);
+  const stopVoice = () => { speech?.cancel(); if (audioRef.current) { audioRef.current.pause(); audioRef.current.currentTime = 0; } };
+  useEffect(() => { const clip = new Audio(ultron ? "/ultron-voice-v2.wav" : "/jarvis-voice-v2.wav"); clip.preload = "auto"; audioRef.current = clip; return () => { clip.pause(); audioRef.current = null; }; }, [ultron]);
 
   useEffect(() => {
     if (!speech) return;
@@ -118,9 +121,14 @@ function VoiceCheck({ running, remaining, reset, ultron }) {
   }, [speech]);
 
   function say() {
-    if (!voice || !speech) return;
-    speech.cancel();
+    stopVoice();
     setError("");
+    if (!voice || !speech) {
+      const clip = audioRef.current;
+      if (!clip) { setError("Character audio is loading. Try Test again."); return; }
+      clip.play().catch(() => setError("Audio blocked or unavailable. Tap Test to play the voice."));
+      return;
+    }
     const line = new SpeechSynthesisUtterance(profile.text);
     line.voice = voice;
     line.lang = voice.lang;
@@ -134,37 +142,37 @@ function VoiceCheck({ running, remaining, reset, ultron }) {
 
   useEffect(() => {
     if (!running || !enabled) {
-      speech?.cancel();
+      stopVoice();
       setPrompt(false);
     }
     if (reset) setDue(15 * 60000);
   }, [running, enabled, reset, speech]);
 
   useEffect(() => {
-    if (enabled && running && voice && due && remaining <= due && remaining > 0) {
+    if (enabled && running && due !== null && remaining <= due && remaining > 0) {
       setDue(null);
       setPrompt(true);
       say();
     }
   }, [enabled, running, voice, due, remaining]);
 
-  const dismiss = () => { speech?.cancel(); setPrompt(false); };
+  const dismiss = () => { stopVoice(); setPrompt(false); };
   return <div className="voice">
     <details>
       <summary>Voice check · {enabled ? "On" : "Off"}</summary>
       <div className="settings">
         <p>One timed cue at 10 focus minutes. If enabled later, it needs 10 more minutes. No activity monitoring. Keep this tab open.</p>
-        {voice ? <>
+        <>
           <label className="voice-label" htmlFor={"voice-" + mode}>{profile.name} voice</label>
-          <select className="voice-select" id={"voice-" + mode} value={selected} onChange={e => { const value = e.target.value; speech?.cancel(); setSelected(value); try { localStorage.setItem("orbit-voice-" + mode, value); } catch {} }}>
-            <option value="">Automatic ({preferred[mode]?.name || "device voice"})</option>
+          <select className="voice-select" id={"voice-" + mode} value={voice ? selected : ""} onChange={e => { const value = e.target.value; stopVoice(); setSelected(value); try { localStorage.setItem("orbit-voice-v2-" + mode, value); } catch {} }}>
+            <option value="">Dedicated male voice (recommended)</option>
             {preferred.candidates.filter(v => v.voiceURI || v.name).map(v => <option key={v.voiceURI || v.name} value={v.voiceURI || v.name}>{v.name} ({v.lang})</option>)}
           </select>
-          <p className="voice-profile">{ultron ? "Low, slow, cold and commanding." : "Composed, crisp and British where available."} {preferred.jarvis === preferred.ultron ? "Only one local voice is available; distinct pitch and pacing are applied." : "Each mode uses its own voice profile."}</p>
+          <p className="voice-profile">{ultron ? "Low, slow, cold and commanding." : "Composed, measured and articulate."} The dedicated recording sounds the same on every device. Optional device voices may vary.</p>
           <button aria-pressed={enabled} onClick={() => { if (!enabled && remaining < 15 * 60000) setDue(Math.max(0,remaining - 600000)); setEnabled(!enabled); }}>{enabled ? "Disable" : "Enable"}</button>
           <button onClick={say}>Test</button>
           <button onClick={dismiss}>Mute now</button>
-        </> : <p>No local English voice available.</p>}
+        </>
         {error && <p role="status">{error}</p>}
       </div>
     </details>
