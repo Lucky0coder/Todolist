@@ -3,7 +3,7 @@ import {useEffect,useId,useRef} from "react";
 // The browser animates a single inherited material value; nothing rerenders per frame.
 // The same SVG path nodes remain mounted and morph from twelve plates to six.
 export default function FlowReactor({fraction}) {
- const clipId=useId(),metalId=useId();
+ const clipId=useId(),metalId=useId(),liquidId=useId();
  const svg=useRef(null);
  useEffect(()=>{
    const el=svg.current,view=el?.ownerDocument.defaultView,root=el?.closest(".todo-page,.mini");
@@ -27,6 +27,13 @@ export default function FlowReactor({fraction}) {
     <stop offset="46%" stopColor="currentColor" stopOpacity=".04"/>
     <stop offset="100%" stopColor="currentColor" stopOpacity=".11"/>
    </linearGradient>
+   <linearGradient id={liquidId} x1="0" y1="0" x2="1" y2=".8">
+    <stop offset="0%" stopColor="currentColor" stopOpacity=".06"/>
+    <stop offset="32%" stopColor="currentColor" stopOpacity=".8"/>
+    <stop offset="48%" stopColor="#fff" stopOpacity=".84"/>
+    <stop offset="61%" stopColor="currentColor" stopOpacity=".82"/>
+    <stop offset="100%" stopColor="currentColor" stopOpacity=".08"/>
+   </linearGradient>
   </defs>
   <g transform="rotate(-90 160 160)">
    <g className="rotor">
@@ -38,18 +45,28 @@ export default function FlowReactor({fraction}) {
     {Array.from({length:12},(_,i)=>
       <g key={i} transform={"rotate("+i*30+" 160 160)"}>
        <g className={"material-plate"+(i%2?" material-retract":"")}>
-        <path className="material-face" d="M317 137L322 142L322 178L317 183" strokeWidth="1.5"/>
-        <path className="material-fin" d="M298 160L304 160L316 160L316 160Z" strokeWidth="1.5"/>
-        <path className="material-inner" d="M265 157L270 158L270 162L265 163" strokeWidth="1.2"/>
-        <path className="material-facet" d="M317 137L322 142L322 178L317 183Z" fill={"url(#"+metalId+")"} strokeWidth=".6" />
+        <path className="material-face" d="M317 137C319 138 321 140 322 142C325 153 325 167 322 178C321 180 319 182 317 183" strokeWidth="1.5"/>
+        <path className="material-fin" d="M298 160C300 159 302 159 304 160C307 160 312 160 316 160C316 160 316 160 316 160Z" strokeWidth="1.5"/>
+        <path className="material-inner" d="M265 157C267 157 269 157 270 158C271 159 271 161 270 162C269 163 267 163 265 163" strokeWidth="1.2"/>
+        <path className="material-facet" d="M317 137C319 138 321 140 322 142C325 153 325 167 322 178C321 180 319 182 317 183Z" fill={"url(#"+metalId+")"} strokeWidth=".6" />
         <circle className="material-pin" cx="322" cy="160" r="2" fill="currentColor"/>
         <path className="material-ridge" d="M320 138V182"/>
         <g className="material-cells">
-         {[0,1,2,3,4].map(j=><rect key={j} x="306" y={141+j*8} width="3" height="3" rx=".45" fill="currentColor" stroke="none"/>)}
+         {[0,1,2,3,4].map(j=><rect key={j} x="305" y={141+j*8} width="4" height="3" rx="1.4" fill="currentColor" stroke="none"/>)}
         </g>
         <path d="M267 160H275M268 155H272M268 165H272"/>
        </g>
       </g>)}
+   </g>
+   {/* Liquid alloy is an integral seam of the same reactor, not a screen effect. */}
+   <g className="liquid-seams">
+    {Array.from({length:6},(_,i)=><g key={i} transform={"rotate("+(i*60+30)+" 160 160)"}>
+     <g className="liquid-seam">
+      <path d="M290 83C304 99 319 123 318 146C317 169 312 190 295 211C285 220 287 207 292 195C304 171 305 158 303 144C301 117 282 102 290 83Z" fill={"url(#"+liquidId+")"} stroke="none"/>
+      <path d="M293 94C312 122 315 143 311 162C307 183 301 199 294 205" stroke={"url(#"+liquidId+")"} strokeWidth="2.3" strokeLinecap="round"/>
+      <path d="M299 109C298 129 310 150 305 179C302 191 295 199 292 206" stroke="currentColor" strokeWidth=".9" strokeLinecap="round"/>
+     </g>
+    </g>)}
    </g>
    <circle cx="160" cy="160" r="132" opacity=".5"/>
    <circle className="material-charge" cx="160" cy="160" r="122" pathLength="360" strokeWidth="10" strokeDasharray="3.4 .6" opacity=".16"/>

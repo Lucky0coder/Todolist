@@ -499,13 +499,13 @@ summary:hover { color:var(--a) }
    No animation canvas, React frame updates, independent timers or screen-covering layer. */
 @property --flow-mode { syntax:"<number>"; inherits:true; initial-value:0 }
 .jarvis,.ultron {
- --flow-mode:0; --fusion-time:1050ms; --fusion-ease:cubic-bezier(.33,0,.24,1);
- --fusion-energy:calc(4 * var(--flow-mode) * (1 - var(--flow-mode)));
+ --flow-mode:0; --fusion-time:1130ms; --fusion-ease:cubic-bezier(.32,.03,.22,1);
+ --fusion-energy:calc(4 * var(--flow-mode) * (1 - var(--flow-mode))); 
  --a:color-mix(in hsl increasing hue,#62f4ff,#ff7278 calc(var(--flow-mode)*100%));
  --b:color-mix(in hsl increasing hue,#1badff,#ff344b calc(var(--flow-mode)*100%));
  --dim:color-mix(in srgb,#a0bac9,#cfafb4 calc(var(--flow-mode)*100%));
  --glow:color-mix(in hsl increasing hue,#22ccff,#ff2d3d calc(var(--flow-mode)*100%));
- --round:calc(12px - 9px*var(--flow-mode));
+ --round:calc(12px - 9px*var(--flow-mode) + 4px*var(--fusion-energy));
 }
 .ultron { --flow-mode:1 }
 .todo-page,.mini { transition:--flow-mode var(--fusion-time) var(--fusion-ease); }
@@ -522,10 +522,10 @@ summary:hover { color:var(--a) }
 .material-facet { opacity:calc(.72*var(--flow-mode)) }
 .material-cells { transform-origin:308px 160px; transform:scaleY(calc(.055 + .945*var(--flow-mode))); opacity:calc(.5*var(--flow-mode) + .65*var(--fusion-energy)) }
 .material-pin { opacity:calc(1 - var(--flow-mode)); transform-origin:322px 160px; transform:scale(calc(1 - var(--flow-mode))) }
-.ultron .material-plate:not(.material-retract) .material-face { d:path("M304 92L315 103L315 217L304 228") }
-.ultron .material-plate:not(.material-retract) .material-fin { d:path("M310 126L304 134L304 186L310 194Z") }
-.ultron .material-plate:not(.material-retract) .material-inner { d:path("M249 118L255 124L255 196L249 202") }
-.ultron .material-plate:not(.material-retract) .material-facet { d:path("M304 92L315 103L315 217L304 228Z") }
+.ultron .material-plate:not(.material-retract) .material-face { d:path("M304 92C308 94 312 98 315 103C318 127 318 193 315 217C312 222 308 226 304 228") }
+.ultron .material-plate:not(.material-retract) .material-fin { d:path("M310 126C308 128 305 131 304 134C303 146 303 174 304 186C306 189 308 192 310 194Z") }
+.ultron .material-plate:not(.material-retract) .material-inner { d:path("M249 118C252 119 254 122 255 124C257 140 257 180 255 196C253 199 252 201 249 202") }
+.ultron .material-plate:not(.material-retract) .material-facet { d:path("M304 92C308 94 312 98 315 103C318 127 318 193 315 217C312 222 308 226 304 228Z") }
 .material-outer-dash,.material-charge,.material-inner-dash { transition:stroke-dasharray var(--fusion-time) var(--fusion-ease) }
 .ultron .material-outer-dash { stroke-dasharray:42 18 42 18 }
 .ultron .material-charge { stroke-dasharray:11 1 }
@@ -550,3 +550,15 @@ summary:hover { color:var(--a) }
  .todo-page,.mini,.material-face,.material-fin,.material-inner,.material-facet,.material-outer-dash,.material-charge,.material-inner-dash { transition:none!important }
  .flow-reactor { transform:none!important }
 }
+
+
+/* A viscous sleeve deforms with the same native material value, without a
+   per-cell clock, canvas, displacement filter or independent animation. */
+.material-face,.material-fin,.material-inner,.material-facet { stroke-linecap:round; stroke-linejoin:round; }
+.material-shell { transform:rotate(calc(12deg*var(--fusion-energy))) }
+.material-retract { transform:translateX(calc(-22px*var(--flow-mode))) rotate(calc(-7deg*var(--fusion-energy))); transform-origin:304px 160px; }
+.liquid-seams { transform-origin:160px 160px; transform:rotate(calc(22deg*var(--fusion-energy))) scale(calc(1 + .035*var(--fusion-energy))); opacity:calc(.87*var(--fusion-energy)); }
+.material-cells { transform:scaleY(calc(.055 + .945*var(--flow-mode) + .36*var(--fusion-energy))); opacity:calc(.5*var(--flow-mode) + .55*var(--fusion-energy)) }
+.timer-button,.add-button { background:linear-gradient(calc(115deg + 42deg*var(--fusion-energy)),var(--a),var(--b)) }
+.dial > .flow-reactor { transform:perspective(690px) rotateY(calc(10deg*var(--fusion-energy))) rotateX(calc(-6deg*var(--fusion-energy))) scaleX(calc(1 + .027*var(--fusion-energy))) scaleY(calc(1 - .018*var(--fusion-energy))) }
+@media(prefers-reduced-motion:reduce){.liquid-seams { display:none }}
