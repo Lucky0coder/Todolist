@@ -57,7 +57,6 @@ function useSavedValue(key, value, setError) {
 
 function App() {
   const [taskText, setTaskText] = useState("");
-  const [priority, setPriority] = useState("Medium");
   const [tasks, setTasks] = useState(() => read("my-todo-tasks", []));
   const [filter, setFilter] = useState("All");
   const [dark, setDark] = useState(() => readTheme());
@@ -109,14 +108,12 @@ function App() {
       {
         id: Date.now(),
         text,
-        priority,
         completed: false,
         subtasks: [],
       },
     ]);
 
     setTaskText("");
-    setPriority("Medium");
   };
 
   // Complete main task
@@ -304,16 +301,6 @@ function App() {
             aria-label="New task"
           />
 
-          <select
-            value={priority}
-            onChange={(e) => setPriority(e.target.value)}
-            aria-label="Task priority"
-          >
-            <option>Low</option>
-            <option>Medium</option>
-            <option>High</option>
-          </select>
-
           <button className="add-button" onClick={addTask}>
             + Add task
           </button>
@@ -381,11 +368,13 @@ function App() {
                 </span>
               </label>
 
-              <span
-                className={`priority-tag ${task.priority.toLowerCase()}`}
-              >
-                {task.priority}
-              </span>
+              {task.priority && (
+                <span
+                  className={`priority-tag ${task.priority.toLowerCase()}`}
+                >
+                  {task.priority}
+                </span>
+              )}
 
               {!task.completed && <button className="pick" disabled={locked}
                 aria-label={`Focus on ${task.text}`} aria-pressed={selected === task.id}
