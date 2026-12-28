@@ -268,3 +268,85 @@ summary:hover { color:var(--a) }
 }
 @media(prefers-reduced-motion:reduce) { .mode-handoff { display:none!important } .todo-page { transition:none!important } }
 
+
+/* MK II: two physically distinct reactor geometries, departing and assembling. */
+.todo-page { transition:--a 1.45s cubic-bezier(.4,0,.2,1),--b 1.45s cubic-bezier(.4,0,.2,1) }
+.dial .reactor-echo { position:absolute; inset:0; pointer-events:none; z-index:1; }
+.reactor-echo.echo-jarvis { color:#62f4ff; --b:#1badff; animation:echo-disrupt 1s cubic-bezier(.42,0,.78,.4) both }
+.reactor-echo.echo-ultron { color:#ff7278; --b:#ff344b; animation:echo-release 1.05s cubic-bezier(.35,0,.8,.6) both }
+.reactor-echo svg { animation:none!important; }
+.reactor-echo .rotor { animation:spin 1.5s linear infinite!important }
+.dial .readout { z-index:2; }
+.handoff-active .dial>svg { animation:mk2-install 2.2s cubic-bezier(.22,.7,.26,1) both; }
+.handoff-active .dial>svg .tooth-shutter { animation:tooth-install 1.1s cubic-bezier(.2,.9,.3,1) both; animation-delay:calc(.39s + var(--tooth-delay)); }
+.handoff-active .dial>svg .charge { animation:charge-ignite 1.55s ease both; }
+.handoff-active .dial>svg .rotor { animation:spin 2s linear infinite; }
+@keyframes echo-disrupt { 0%{opacity:1;transform:scale(1)} 23%{opacity:.95;transform:scale(.98) rotate(-4deg)} 39%{opacity:.55;transform:scale(1.055) rotate(5deg)} 46%{opacity:.85;transform:scale(1.03) rotate(-2deg)} 75%{opacity:.25;transform:scale(1.27) rotate(13deg)} 100%{opacity:0;transform:scale(1.34) rotate(27deg)} }
+@keyframes echo-release { 0%{opacity:1;transform:scale(1)} 34%{opacity:.9;transform:scale(1.05) rotate(5deg)} 76%{opacity:.25;transform:scale(.72) rotate(-24deg)} 100%{opacity:0;transform:scale(.57) rotate(-36deg)} }
+@keyframes mk2-install { 0%,17%{opacity:.06;transform:scale(.72) rotate(-45deg);filter:brightness(.7)} 30%{opacity:.6;transform:scale(.88) rotate(-18deg)} 48%{opacity:.9;transform:scale(1.025) rotate(5deg);filter:brightness(1.22)} 68%{opacity:1;transform:scale(.99) rotate(-1deg);filter:brightness(1.3)} 100%{opacity:1;transform:scale(1) rotate(0);filter:brightness(1)} }
+@keyframes tooth-install { 0%{opacity:0;transform:translateX(-70px)} 52%{opacity:.9;transform:translateX(10px)} 100%{opacity:1;transform:translateX(0)} }
+@keyframes charge-ignite { 0%,25%{opacity:.12;stroke-dashoffset:75} 65%{opacity:.9;stroke-dashoffset:-6} 100%{opacity:1;stroke-dashoffset:0} }
+.mode-handoff.mk2 { animation:mk2-veil 2.2s both; --incoming:#ff344b; --outgoing:#62f4ff; }
+.mode-handoff.mk2.to-jarvis { --incoming:#62f4ff; --outgoing:#ff344b; }
+.mode-handoff.mk2:before { background:linear-gradient(90deg,transparent, color-mix(in srgb,var(--incoming) 10%,transparent),transparent),repeating-linear-gradient(0deg,transparent 0 5px,color-mix(in srgb,var(--incoming) 9%,transparent) 5px 6px); animation:mk2-grid 2.2s both; }
+.handoff-engine { position:absolute; left:var(--handoff-x); top:var(--handoff-y); width:min(calc(var(--handoff-size) * 1.14),95vw); aspect-ratio:1; translate:-50% -50%; color:var(--incoming); filter:drop-shadow(0 0 6px color-mix(in srgb,var(--incoming),transparent 52%)); animation:engine-appear 2.2s both; }
+.handoff-engine svg { width:100%; height:100%; overflow:visible; display:block; }
+.engine-rings,.engine-lock,.engine-aperture,.engine-wave { transform-origin:200px 200px; }
+.engine-rings { animation:engine-revolve 2.2s both; }
+.to-jarvis .engine-rings { animation-name:engine-revolve-positive; }
+.engine-blade { animation:engine-blade-lock 1.54s both; animation-delay:var(--blade-delay); }
+.to-jarvis .engine-blade { animation-name:engine-blade-release; }
+.engine-lock { animation:engine-lock 2.2s both; }
+.engine-aperture { animation:engine-aperture 2.2s both; color:var(--outgoing); }
+.to-jarvis .engine-aperture { color:var(--incoming); }
+.engine-wave { animation:engine-wave 2.2s both; }
+.handoff-sweep { position:absolute; inset:0; background:linear-gradient(0deg,transparent 46%,color-mix(in srgb,var(--incoming) 25%,transparent) 49%,var(--incoming) 50%,transparent 51%); opacity:0; animation:mk2-sweep 2.2s both; }
+.to-jarvis .handoff-sweep { animation-name:mk2-sweep-up; }
+.handoff-diagnostic { position:absolute; inset:12px; border:0; animation:diagnostic-appear 2.2s both; }
+.handoff-diagnostic i { position:absolute; width:22px; height:22px; border-color:var(--incoming); border-style:solid; border-width:0; }
+.handoff-diagnostic i:nth-child(1){top:0;left:0;border-top-width:2px;border-left-width:2px}
+.handoff-diagnostic i:nth-child(2){top:0;right:0;border-top-width:2px;border-right-width:2px}
+.handoff-diagnostic i:nth-child(3){bottom:0;left:0;border-bottom-width:2px;border-left-width:2px}
+.handoff-diagnostic i:nth-child(4){bottom:0;right:0;border-bottom-width:2px;border-right-width:2px}
+.engine-side { position:absolute; top:38%; display:grid; gap:4px; font:600 10px/1.3 Consolas,monospace; color:var(--incoming); letter-spacing:.07em; animation:diagnostic-appear 2.2s both; white-space:nowrap; }
+.engine-left { right:103%; text-align:right }
+.engine-right { left:103% }
+.engine-side span { color:var(--outgoing); font-size:9px }
+.engine-side i { height:1px; width:52px; background:currentColor; opacity:.6; }
+.engine-left i { justify-self:end }
+.engine-side i:nth-of-type(2) { width:34px; opacity:.8 }
+.engine-side i:nth-of-type(3) { width:21px; }
+.engine-status { position:absolute; left:50%; top:calc(100% + 5px); translate:-50% 0; text-align:center; width:min(300px,82vw); letter-spacing:.13em; font:600 10px Consolas,monospace; }
+.engine-status>span { color:var(--outgoing); text-shadow:0 0 12px var(--outgoing); }
+.stage-text { position:relative; height:24px; margin:5px 0 3px; }
+.stage-text b { position:absolute; inset:0; display:grid; place-items:center; font-size:clamp(13px,2.9vw,19px); text-shadow:0 0 10px var(--incoming); opacity:0; }
+.stage-text b:nth-child(1) { animation:stage-one 2.2s both }
+.stage-text b:nth-child(2) { animation:stage-two 2.2s both }
+.stage-text b:nth-child(3) { animation:stage-three 2.2s both }
+.engine-progress { height:3px; border:1px solid color-mix(in srgb,var(--incoming) 50%,transparent); padding:1px; overflow:hidden; }
+.engine-progress i { display:block; background:var(--incoming); height:100%; box-shadow:0 0 8px var(--incoming); animation:engine-progress 2.05s linear both; transform-origin:left; }
+@keyframes mk2-veil { 0%{opacity:0;background:#0000} 18%{opacity:1;background:#0005} 48%{opacity:1;background:#0005} 78%{opacity:.94;background:#0001} 100%{opacity:0;background:#0000} }
+@keyframes mk2-grid {0%{opacity:0;transform:scale(.97)}20%{opacity:.65}72%{opacity:.3}100%{opacity:0;transform:scale(1.14)}}
+@keyframes engine-appear {0%{opacity:0;transform:scale(.78)}18%{opacity:1;transform:scale(1.01)}48%{opacity:1;transform:scale(1)}75%{opacity:.9;transform:scale(1.035)}100%{opacity:0;transform:scale(1.09)}}
+@keyframes engine-revolve {0%{opacity:.1;transform:rotate(130deg) scale(.8);color:var(--outgoing)}31%{opacity:1;color:var(--incoming)}65%{transform:rotate(-35deg) scale(1.02)}90%,100%{opacity:.1;transform:rotate(-35deg) scale(1.08)}}
+@keyframes engine-revolve-positive {0%{opacity:.1;transform:rotate(-130deg) scale(.8);color:var(--outgoing)}31%{opacity:1;color:var(--incoming)}65%{transform:rotate(35deg) scale(1.02)}90%,100%{opacity:.1;transform:rotate(35deg) scale(1.08)}}
+@keyframes engine-blade-lock {0%{opacity:0;transform:translateX(55px)}26%{opacity:1;transform:translateX(12px)}60%{opacity:1;transform:translateX(-7px)}80%{transform:translateX(0)}100%{opacity:0;transform:translateX(0)}}
+@keyframes engine-blade-release {0%{opacity:0;transform:translateX(-40px)}26%{opacity:1;transform:translateX(-8px)}62%{opacity:1;transform:translateX(7px)}84%{transform:translateX(0)}100%{opacity:0;transform:translateX(26px)}}
+@keyframes engine-lock {0%,22%{opacity:0;transform:scale(1.18)}41%{opacity:.9;transform:scale(1)}72%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.03)}}
+@keyframes engine-aperture {0%{opacity:0;transform:scale(.5) rotate(90deg)}25%{opacity:.75;transform:scale(.84) rotate(30deg)}60%{opacity:.45;transform:scale(1.12) rotate(0)}100%{opacity:0;transform:scale(1.12)}}
+@keyframes engine-wave {0%,40%{opacity:0;transform:scale(.64)}48%{opacity:.75}80%{opacity:0;transform:scale(1.15)}100%{opacity:0;transform:scale(1.18)}}
+@keyframes mk2-sweep {0%{opacity:0;transform:translateY(-52%)}18%{opacity:.5}66%{opacity:.35;transform:translateY(52%)}100%{opacity:0;transform:translateY(60%)}}
+@keyframes mk2-sweep-up {0%{opacity:0;transform:translateY(52%)}18%{opacity:.5}66%{opacity:.35;transform:translateY(-52%)}100%{opacity:0;transform:translateY(-60%)}}
+@keyframes diagnostic-appear {0%{opacity:0}20%,76%{opacity:.7}100%{opacity:0}}
+@keyframes stage-one {0%,8%{opacity:0}15%,30%{opacity:1}35%,100%{opacity:0}}
+@keyframes stage-two {0%,31%{opacity:0}39%,62%{opacity:1}68%,100%{opacity:0}}
+@keyframes stage-three {0%,65%{opacity:0}73%,94%{opacity:1}100%{opacity:0}}
+@keyframes engine-progress {from{transform:scaleX(0)} to{transform:scaleX(1)}}
+@media(max-width:760px){.engine-side{display:none}.engine-status{top:calc(100% + 10px)}.handoff-diagnostic{inset:8px}}
+@media(prefers-reduced-motion:reduce){.reactor-echo,.mode-handoff.mk2{display:none!important}.handoff-active .dial>svg{animation:none!important}}
+
+
+/* Keep the handoff status attached to its reactor, clear of timer controls. */
+.engine-status { top:71%; width:min(73%,255px); box-sizing:border-box; padding:7px 11px; border:1px solid color-mix(in srgb,var(--incoming) 48%,transparent); background:linear-gradient(120deg,#020508ed,#030508dd); box-shadow:0 0 18px color-mix(in srgb,var(--incoming) 20%,transparent); clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px); }
+.stage-text { height:23px; }
+@media(max-width:760px){.engine-status{top:73%;width:min(73%,242px);padding:6px 8px}.engine-status>span{font-size:9px}.stage-text b{font-size:12px}}

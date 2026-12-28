@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useId } from "react";
 import "./App.css";
 import "./bg.css";
 
@@ -22,10 +22,11 @@ const dayKey = time => new Date(time).toDateString();
 const initial = { phase: "Focus", left: defaultDurations.Focus, deadline: null, taskId: null };
 
 function Reactor({ fraction, ultron }) {
+  const clipId = useId();
   const teeth = ultron ? 6 : 12;
   const segments = ultron ? "11 1" : "3.4 .6";
   return <svg viewBox="-15 -15 350 350" aria-hidden="true" fill="none" stroke="currentColor">
-    <defs><clipPath id="sweep"><path d={sector(fraction)} /></clipPath></defs>
+    <defs><clipPath id={clipId}><path d={sector(fraction)} /></clipPath></defs>
     <g transform="rotate(-90 160 160)">
       <g className="rotor">
         <circle cx="160" cy="160" r="148" strokeDasharray="1 3" pathLength="480" strokeWidth="5" opacity=".65"/>
@@ -33,7 +34,7 @@ function Reactor({ fraction, ultron }) {
         <circle cx="160" cy="160" r="140" strokeDasharray="14 6" pathLength="360" opacity=".65"/>
       </g>
       {Array.from({length:teeth},(_,i)=>
-        <g key={i} transform={"rotate(" + i*360/teeth + " 160 160)"}>
+        <g key={i} transform={"rotate(" + i*360/teeth + " 160 160)"}><g className="tooth-shutter" style={{"--tooth-delay":i*34+"ms"}}>
           {ultron ? <>
             <path d="M304 92L315 103V217L304 228M320 138V182" strokeWidth="2"/>
             <path d="M310 126L304 134V186L310 194Z" fill="currentColor"/>
@@ -44,10 +45,10 @@ function Reactor({ fraction, ultron }) {
             <circle cx="322" cy="160" r="2" fill="currentColor"/>
           </>}
           <path d="M267 160H275M268 155H272M268 165H272" />
-        </g>)}
+        </g></g>)}
       <circle cx="160" cy="160" r="132" opacity=".5"/>
       <circle cx="160" cy="160" r="122" pathLength="360" strokeWidth="10" strokeDasharray={segments} opacity=".16"/>
-      <g clipPath="url(#sweep)">
+      <g clipPath={"url(#"+clipId+")"}>
         <circle cx="160" cy="160" r="122" pathLength="360" strokeWidth="10" strokeDasharray={segments} className="charge"/>
         <circle cx="160" cy="160" r="113" strokeWidth="1.5"/>
       </g>
@@ -55,6 +56,46 @@ function Reactor({ fraction, ultron }) {
       <circle cx="160" cy="160" r="94" opacity=".5" strokeDasharray={ultron ? "34 26" : "78 12"} pathLength="360"/>
     </g>
   </svg>
+}
+
+function ModeHandoff({ shift }) {
+  const takeover = shift.target;
+  const stages = takeover ? ["AUTHORITY REVOKED", "OVERRIDE IN PROGRESS", "ULTRON ONLINE"] : ["COUNTERMEASURES ACTIVE", "RESTORING PROTOCOL", "J.A.R.V.I.S. ONLINE"];
+  const direction = takeover ? "to-ultron" : "to-jarvis";
+  return <div className={"mode-handoff mk2 "+direction} style={{"--handoff-x":shift.x+"px","--handoff-y":shift.y+"px","--handoff-size":shift.size+"px"}} aria-hidden="true">
+    <div className="handoff-sweep"/>
+    <div className="handoff-diagnostic"><i/><i/><i/><i/></div>
+    <div className="handoff-engine">
+      <svg viewBox="0 0 400 400" fill="none" stroke="currentColor">
+        <g className="engine-rings">
+          <circle cx="200" cy="200" r="186" strokeWidth="1" strokeDasharray="2 5"/>
+          <circle cx="200" cy="200" r="175" strokeWidth="2" strokeDasharray="65 35" pathLength="600"/>
+          <circle cx="200" cy="200" r="151" strokeWidth="1" strokeDasharray="3 6"/>
+          <circle cx="200" cy="200" r="143" strokeWidth="4" pathLength="240" strokeDasharray="28 12"/>
+        </g>
+        <g className="engine-blades">
+          {Array.from({length:12},(_,i)=><g key={i} transform={"rotate("+i*30+" 200 200)"}><g className="engine-blade" style={{"--blade-delay":(i%6)*30+"ms"}}>
+            <path d="M355 174L385 181V219L355 226L342 213V187Z" fill="currentColor" fillOpacity=".14" strokeWidth="1.2"/>
+            <path d="M364 188H378M364 212H378M347 191V209" strokeWidth="2"/>
+            <path d="M345 200H325M326 191L317 200L326 209" opacity=".8" strokeWidth="1.2"/>
+            <path d="M303 196L310 200L303 204" fill="currentColor"/>
+          </g></g>)}
+        </g>
+        <g className="engine-lock">
+          {Array.from({length:6},(_,i)=><g key={i} transform={"rotate("+i*60+" 200 200)"}><path d="M200 23L213 39H187Z" fill="currentColor"/><path d="M192 54H208M192 61H208" strokeWidth="2"/></g>)}
+        </g>
+        <g className="engine-aperture" strokeWidth="1.5">
+          <path d={takeover?"M200 85L300 142V258L200 315L100 258V142Z":"M200 91L294 146V254L200 309L106 254V146Z"}/>
+          <path d="M200 106L293 254H107Z" opacity=".7"/>
+          <circle cx="200" cy="200" r="111" strokeDasharray="5 9"/>
+        </g>
+        <circle className="engine-wave" cx="200" cy="200" r="173" strokeWidth="2"/>
+      </svg>
+      <div className="engine-side engine-left"><span>CORE LINK</span><b>{takeover?"REVOKED":"VERIFIED"}</b><i/><i/><i/></div>
+      <div className="engine-side engine-right"><span>PROTOCOL</span><b>{takeover?"OVERRIDE":"RESTORE"}</b><i/><i/><i/></div>
+      <div className="engine-status"><span>{takeover?"J.A.R.V.I.S. / ULTRON":"ULTRON / J.A.R.V.I.S."}</span><div className="stage-text">{stages.map((stage,i)=><b key={i}>{stage}</b>)}</div><div className="engine-progress"><i/></div></div>
+    </div>
+  </div>
 }
 
 function sector(fraction) {
@@ -259,7 +300,7 @@ function App() {
   };
   useEffect(() => {
     if (!modeShift) return;
-    const timerId = setTimeout(()=>setModeShift(null), 1350);
+    const timerId = setTimeout(()=>setModeShift(null), 2200);
     return () => clearTimeout(timerId);
   }, [modeShift]);
 
@@ -550,6 +591,7 @@ function App() {
   const dial = (
 <div className="dial">
           <Reactor key={String(ultron)} ultron={ultron} fraction={remaining / durations[phase]} />
+          {modeShift && <div key={modeShift.id} className={"reactor-echo "+(modeShift.target?"echo-jarvis":"echo-ultron")}><Reactor ultron={!modeShift.target} fraction={remaining / durations[phase]} /></div>}
           <div className="readout">
           <div key={phase + isRunning + paused} className="timer-heading" role="status">
             {phase} · {isRunning ? "Running" : paused ? "Paused" : "Ready"}
@@ -823,7 +865,7 @@ function App() {
         </section>
         </div>
       </section>
-      {modeShift && <div key={modeShift.id} className={"mode-handoff "+(modeShift.target?"to-ultron":"to-jarvis")} style={{"--handoff-x":modeShift.x+"px","--handoff-y":modeShift.y+"px","--handoff-size":modeShift.size+"px"}} aria-hidden="true"><div className="handoff-scan"/><div className="handoff-orbit"><i/><i/><i/></div><div className="handoff-caption"><span>{modeShift.target?"J.A.R.V.I.S. → ULTRON":"ULTRON → J.A.R.V.I.S."}</span><b>{modeShift.target?"SYSTEM OVERRIDE":"SYSTEM RESTORED"}</b></div></div>}
+      {modeShift && <ModeHandoff key={modeShift.id} shift={modeShift} />}
       {mini && !mini.closed && createPortal(
         <section className={ultron ? "mini ultron" : "mini jarvis"} data-running={isRunning}>
           {modes}
