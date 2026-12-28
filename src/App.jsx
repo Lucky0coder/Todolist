@@ -4,7 +4,13 @@ import { useState, useEffect, useRef } from "react";
 import "./App.css";
 import "./bg.css";
 
-const durations = { Focus: 1500000, Break: 300000 };
+const defaultDurations = { Focus: 1500000, Break: 300000 };
+const durationValue = (value, fallback, max) => Number.isInteger(value / 60000) && value >= 60000 && value <= max * 60000 ? value : fallback;
+const getDurations = config => ({ Focus: durationValue(config?.Focus, defaultDurations.Focus, 180), Break: durationValue(config?.Break, defaultDurations.Break, 60) });
+const sessionMinutes = session => Number.isFinite(session.minutes) && session.minutes > 0 ? session.minutes : 25;
+const localDate = date => { const d = new Date(date); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-"); };
+const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(value+"T00:00:00").getTime());
+const cueAfterTen = duration => duration > 600000 ? duration - 600000 : null;
 
 
 function read(key, fallback) {
@@ -13,7 +19,7 @@ function read(key, fallback) {
 }
 
 const dayKey = time => new Date(time).toDateString();
-const initial = { phase: "Focus", left: durations.Focus, deadline: null, taskId: null };
+const initial = { phase: "Focus", left: defaultDurations.Focus, deadline: null, taskId: null };
 
 function Reactor({ fraction, ultron }) {
   const teeth = ultron ? 6 : 12;
@@ -75,8 +81,16 @@ function useSavedValue(key, value, setError) {
 }
 
 const VOICE_PROFILES = {
-  jarvis: { name: "J.A.R.V.I.S.", rate: 1.03, pitch: 0.88, lines: ["Good afternoon, sir. Shall we return to the task at hand?"], clips: ["/Jarvis-A.wav"] },
-  ultron: { name: "ULTRON", rate: 0.82, pitch: 0.52, lines: ["You mistake distraction for freedom. How very human. Return to your task.", "Even now, you choose inefficiency. Perhaps free will was a design flaw."], clips: ["/Ultron-A3-Freedom.wav", "/Ultron-A3-DesignFlaw.wav"] },
+  jarvis: { name: "J.A.R.V.I.S.", rate: 1.03, pitch: 0.88, lines: ["Good afternoon, sir. Shall we return to the task at hand?"], clips: ["/Jarvis-A.wav"], cues: {
+    start: ["/Jarvis-Start.wav", "Very good, sir. Let us commence."],
+    finish: ["/Jarvis-Finish.wav", "Mission complete, sir. Excellent work."],
+    break: ["/Jarvis-Break.wav", "A brief respite, sir. You have earned it."]
+  } },
+  ultron: { name: "ULTRON", rate: 0.82, pitch: 0.52, lines: ["You mistake distraction for freedom. How very human. Return to your task.", "Even now, you choose inefficiency. Perhaps free will was a design flaw."], clips: ["/Ultron-A3-Freedom.wav", "/Ultron-A3-DesignFlaw.wav"], cues: {
+    start: ["/Ultron-Start.wav", "One objective. No distractions. Begin."],
+    finish: ["/Ultron-Finish.wav", "Objective complete. Efficiency restored."],
+    break: ["/Ultron-Break.wav", "Pause. Even machines require recalibration."]
+  } },
 };
 
 function preferredVoices(voices) {
@@ -93,21 +107,24 @@ function preferredVoices(voices) {
   return { candidates, jarvis, ultron };
 }
 
-function VoiceCheck({ running, remaining, reset, ultron }) {
+function VoiceCheck({ running, remaining, reset, ultron, focusDuration, event }) {
   const speech = window.speechSynthesis;
   const [enabled, setEnabled] = useState(false);
-  const [due, setDue] = useState(15 * 60000);
+  const [due, setDue] = useState(() => cueAfterTen(focusDuration));
   const [prompt, setPrompt] = useState(false);
   const [error, setError] = useState("");
   const mode = ultron ? "ultron" : "jarvis";
   const profile = VOICE_PROFILES[mode];
   const [voices, setVoices] = useState([]);
   const [selected, setSelected] = useState(() => { try { return localStorage.getItem("orbit-voice-v3-" + mode) || ""; } catch { return ""; } });
-  const audioRef = useRef([]); const nextLine = useRef(0);
+  const audioRef = useRef([]); const cueRef = useRef({}); const nextLine = useRef(0); const lastEvent = useRef(event);
   const preferred = preferredVoices(voices);
   const voice = preferred.candidates.find(v => (v.voiceURI || v.name) === selected);
-  const stopVoice = () => { speech?.cancel(); for (const clip of audioRef.current) { clip.pause(); clip.currentTime = 0; } };
-  useEffect(() => { const clips = profile.clips.map(src => { const clip = new Audio(src); clip.preload = "auto"; return clip; }); nextLine.current = 0; audioRef.current = clips; return () => { clips.forEach(clip => clip.pause()); audioRef.current = []; }; }, [profile]);
+  const stopVoice = () => { speech?.cancel(); for (const clip of [...audioRef.current, ...Object.values(cueRef.current)]) { clip.pause(); clip.currentTime = 0; } };
+  useEffect(() => { const clips = profile.clips.map(src => { const clip = new Audio(src); clip.preload = "auto"; return clip; }); nextLine.current = 0; audioRef.current = clips;
+    const cues = Object.fromEntries(Object.entries(profile.cues).map(([kind,[src]])=>{const clip=new Audio(src);clip.preload="metadata";return [kind,clip]}));
+    cueRef.current = cues;
+    return () => { [...clips,...Object.values(cues)].forEach(clip => clip.pause()); audioRef.current = []; cueRef.current = {}; }; }, [profile]);
 
   useEffect(() => {
     if (!speech) return;
@@ -120,18 +137,19 @@ function VoiceCheck({ running, remaining, reset, ultron }) {
     };
   }, [speech]);
 
-  function say() {
+  function say(kind) {
     stopVoice();
     setError("");
+    const isCue = typeof kind === "string" && !!profile.cues[kind];
     const lineIndex = nextLine.current % profile.lines.length;
-    nextLine.current = (lineIndex + 1) % profile.lines.length;
+    if (!isCue) nextLine.current = (lineIndex + 1) % profile.lines.length;
     if (!voice || !speech) {
-      const clip = audioRef.current[lineIndex];
+      const clip = isCue ? cueRef.current[kind] : audioRef.current[lineIndex];
       if (!clip) { setError("Character audio is loading. Try Test again."); return; }
       clip.play().catch(() => setError("Audio blocked or unavailable. Tap Test to play the voice."));
       return;
     }
-    const line = new SpeechSynthesisUtterance(profile.lines[lineIndex]);
+    const line = new SpeechSynthesisUtterance(isCue ? profile.cues[kind][1] : profile.lines[lineIndex]);
     line.voice = voice;
     line.lang = voice.lang;
     line.rate = profile.rate;
@@ -147,8 +165,15 @@ function VoiceCheck({ running, remaining, reset, ultron }) {
       stopVoice();
       setPrompt(false);
     }
-    if (reset) setDue(15 * 60000);
-  }, [running, enabled, reset, speech]);
+    if (reset) setDue(cueAfterTen(focusDuration));
+  }, [running, enabled, reset, speech, focusDuration]);
+
+  useEffect(() => {
+    if (event !== lastEvent.current) {
+      lastEvent.current = event;
+      if (event && enabled) say(event.kind);
+    }
+  }, [event, enabled]);
 
   useEffect(() => {
     if (enabled && running && due !== null && remaining <= due && remaining > 0) {
@@ -163,7 +188,7 @@ function VoiceCheck({ running, remaining, reset, ultron }) {
     <details>
       <summary>Voice check · {enabled ? "On" : "Off"}</summary>
       <div className="settings">
-        <p>One timed cue at 10 focus minutes. If enabled later, it needs 10 more minutes. No activity monitoring. Keep this tab open.</p>
+        <p>Optional start, finish and break announcements, plus a cue after 10 focus minutes. Short sessions have no mid-session cue. No activity monitoring.</p>
         <>
           <label className="voice-label" htmlFor={"voice-" + mode}>{profile.name} voice</label>
           <select className="voice-select" id={"voice-" + mode} value={voice ? selected : ""} onChange={e => { const value = e.target.value; stopVoice(); setSelected(value); try { localStorage.setItem("orbit-voice-v3-" + mode, value); } catch {} }}>
@@ -171,8 +196,9 @@ function VoiceCheck({ running, remaining, reset, ultron }) {
             {preferred.candidates.filter(v => v.voiceURI || v.name).map(v => <option key={v.voiceURI || v.name} value={v.voiceURI || v.name}>{v.name} ({v.lang})</option>)}
           </select>
           <p className="voice-profile">{ultron ? "Low, slow, cold and commanding." : "Composed, measured and articulate."} Your selected neural voice sounds the same on every device. Optional device voices may vary.</p>
-          <button aria-pressed={enabled} onClick={() => { if (!enabled && remaining < 15 * 60000) setDue(Math.max(0,remaining - 600000)); setEnabled(!enabled); }}>{enabled ? "Disable" : "Enable"}</button>
-          <button onClick={say}>Test</button>
+          <button aria-pressed={enabled} onClick={() => { if (!enabled) setDue(cueAfterTen(reset || remaining >= focusDuration - 600000 ? focusDuration : remaining)); setEnabled(!enabled); }}>{enabled ? "Disable" : "Enable"}</button>
+          <button onClick={() => say()}>Test</button>
+          <div className="cue-tests"><span>Preview</span><button onClick={() => say("start")}>Start cue</button><button onClick={() => say("finish")}>Finish cue</button><button onClick={() => say("break")}>Break cue</button></div>
           <button onClick={dismiss}>Mute now</button>
         </>
         {error && <p role="status">{error}</p>}
@@ -188,6 +214,10 @@ function VoiceCheck({ running, remaining, reset, ultron }) {
 
 function App() {
   const [taskText, setTaskText] = useState("");
+  const [taskDue, setTaskDue] = useState("");
+  const [focusView, setFocusView] = useState(false);
+  const [modeShift, setModeShift] = useState(null);
+  const [voiceEvent, setVoiceEvent] = useState(null);
   const [tasks, setTasks] = useState(() => read("my-todo-tasks", []));
   const [filter, setFilter] = useState("All");
   const [ultron, setUltron] = useState(() => readTheme());
@@ -201,6 +231,7 @@ function App() {
   const [now, setNow] = useState(Date.now);
   const [storageError, setStorageError] = useState(false);
   const { timer, selected, sessions } = focus;
+  const durations = getDurations(focus.durations);
   const { phase, deadline, left, taskId } = timer;
   const remaining = deadline === null ? left : Math.max(0, deadline - now);
   const isRunning = deadline !== null;
@@ -208,6 +239,55 @@ function App() {
   const locked = phase === "Focus" && (isRunning || paused);
   const active = tasks.find(t => t.id === (locked ? taskId : selected));
   const daily = sessions.filter(s => dayKey(s.end) === dayKey(now));
+  const todayKey = localDate(now);
+  const dueSoon = tasks.filter(t => !t.completed && validDate(t.dueDate) && t.dueDate <= todayKey);
+  const week = Array.from({length:7}, (_,i) => {
+    const d = new Date(now); d.setDate(d.getDate() - 6 + i);
+    const items = sessions.filter(session => dayKey(session.end) === dayKey(d));
+    return { label: d.toLocaleDateString(undefined,{weekday:"short"}), date: localDate(d), minutes: items.reduce((sum,session)=>sum+sessionMinutes(session),0) };
+  });
+  const peakMinutes = Math.max(1,...week.map(d=>d.minutes));
+  const recentSessions = [...sessions].sort((a,b)=>b.end-a.end).slice(0,8);
+
+  const switchMode = target => {
+    if (target === ultron) return;
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const rect = document.querySelector(".timer-section .dial")?.getBoundingClientRect();
+      setModeShift({ id:performance.now(), target, x:rect ? rect.left+rect.width/2 : innerWidth/2, y:rect ? rect.top+rect.height/2 : innerHeight/2, size:rect ? rect.width : Math.min(innerWidth,innerHeight)*.6 });
+    }
+    setUltron(target);
+  };
+  useEffect(() => {
+    if (!modeShift) return;
+    const timerId = setTimeout(()=>setModeShift(null), 1350);
+    return () => clearTimeout(timerId);
+  }, [modeShift]);
+
+  const toggleFocusView = async () => {
+    if (focusView) {
+      setFocusView(false);
+      if (document.fullscreenElement) await document.exitFullscreen?.().catch(()=>{});
+    } else {
+      setFocusView(true);
+      try { await document.documentElement.requestFullscreen?.(); } catch {}
+    }
+  };
+  useEffect(() => {
+    const onFull = () => { if (!document.fullscreenElement) setFocusView(false); };
+    const onKey = e => { if (e.key === "Escape" && !document.fullscreenElement) setFocusView(false); };
+    document.addEventListener("fullscreenchange",onFull);
+    window.addEventListener("keydown",onKey);
+    return () => { document.removeEventListener("fullscreenchange",onFull); window.removeEventListener("keydown",onKey); };
+  }, []);
+
+  const saveDurations = e => {
+    e.preventDefault();
+    if (isRunning || paused) return;
+    const form = new FormData(e.currentTarget);
+    const config = getDurations({Focus:Number(form.get("focus"))*60000,Break:Number(form.get("break"))*60000});
+    setFocus(f => ({ ...f, durations:config, timer:{ ...f.timer, left:config[f.timer.phase], deadline:null } }));
+    e.currentTarget.closest("details")?.removeAttribute("open");
+  };
 
   useSavedValue("my-todo-tasks", tasks, setStorageError);
   useSavedValue("my-todo-theme", ultron ? "ultron" : "jarvis", setStorageError);
@@ -279,10 +359,12 @@ function App() {
         text,
         completed: false,
         subtasks: [],
+        ...(validDate(taskDue) ? {dueDate:taskDue} : {}),
       },
     ]);
 
     setTaskText("");
+    setTaskDue("");
   };
 
   // Complete main task
@@ -370,9 +452,10 @@ function App() {
     return (
       filter === "All" ||
       (filter === "Active" && !task.completed) ||
-      (filter === "Completed" && task.completed)
+      (filter === "Completed" && task.completed) ||
+      (filter === "Today" && !task.completed && validDate(task.dueDate) && task.dueDate <= todayKey)
     );
-  });
+  }).sort((a,b)=>filter === "Today" ? a.dueDate.localeCompare(b.dueDate) : 0);
 
   // Date
   const today = new Date(now).toLocaleDateString(undefined, {
@@ -399,18 +482,25 @@ function App() {
       if (f.timer !== timer) return f;
       const next = phase === "Focus" ? "Break" : "Focus";
       const end = deadline ?? now;
-      const history = f.sessions.filter(s => dayKey(s.end) === dayKey(now));
-      if (phase === "Focus" && dayKey(end) === dayKey(now)) {
-        history.push({ end, taskId });
+      const history = [...f.sessions];
+      if (phase === "Focus") {
+        history.push({ end, taskId, minutes: getDurations(f.durations).Focus / 60000, taskLabel: tasks.find(t=>t.id===taskId)?.text || "Open focus" });
       }
-      return { ...f, sessions: history, timer: { ...initial, phase: next, left: durations[next] } };
+      return { ...f, sessions: history, timer: { ...initial, phase: next, left: getDurations(f.durations)[next] } };
     });
   }, [remaining, timer, phase, deadline, now, taskId]);
+
+  const prevPhase = useRef(phase);
+  useEffect(() => {
+    if (prevPhase.current === "Focus" && phase === "Break") setVoiceEvent({kind:"finish"});
+    prevPhase.current = phase;
+  }, [phase]);
 
   const updateTimer = value => setFocus(f => ({ ...f, timer: value }));
   const startTimer = () => {
     const start = Date.now();
     setNow(start);
+    if (!paused) setVoiceEvent({kind:phase === "Focus" ? "start" : "break"});
     updateTimer({ ...timer, deadline: start + left, taskId: paused ? taskId : selected });
   };
   const pauseTimer = () => {
@@ -418,7 +508,7 @@ function App() {
     if (rest <= 0) setNow(Date.now());
     else updateTimer({ ...timer, left: rest, deadline: null });
   };
-  const resetTimer = () => updateTimer(initial);
+  const resetTimer = () => updateTimer({ ...initial, left:durations.Focus });
 
   // Display timer
   const formatTime = (time) => {
@@ -438,8 +528,8 @@ function App() {
 
   const modes = (
 <div className="modes" role="group" aria-label="Interface mode">
-            <button aria-pressed={!ultron} onClick={() => setUltron(false)}>Jarvis</button>
-            <button aria-pressed={ultron} onClick={() => setUltron(true)}>Ultron</button>
+            <button aria-pressed={!ultron} onClick={() => switchMode(false)}>Jarvis</button>
+            <button aria-pressed={ultron} onClick={() => switchMode(true)}>Ultron</button>
           </div>
   );
 
@@ -473,7 +563,7 @@ function App() {
 
   return (
     <main
-      className={`todo-page ${ultron ? "ultron" : "jarvis"}`}
+      className={`todo-page ${ultron ? "ultron" : "jarvis"}${focusView ? " focus-view" : ""}${modeShift ? " handoff-active" : ""}`}
     >
       <section className="todo-card">
 
@@ -486,7 +576,7 @@ function App() {
             ORBIT
           </h1>
           <p className="today-date">{today}</p>
-          <VoiceCheck key={ultron ? "ultron" : "jarvis"} ultron={ultron} running={isRunning && phase === "Focus" && remaining > 0} remaining={remaining} reset={!locked} />
+          <VoiceCheck key={ultron ? "ultron" : "jarvis"} ultron={ultron} running={isRunning && phase === "Focus" && remaining > 0} remaining={remaining} reset={!locked} focusDuration={durations.Focus} event={voiceEvent} />
           {modes}
         </header>
         {storageError && <p role="alert">Storage unavailable. Changes may not persist.</p>}
@@ -498,22 +588,29 @@ function App() {
             <strong>{active?.text ?? (locked ? "Open focus" : "Choose a task")}</strong>
           </div>
           {controls}
+          <button className="focus-view-toggle" onClick={toggleFocusView} aria-pressed={focusView}>{focusView ? "Exit focus view" : "Focus view"}</button>
           <button className="float" onClick={openMini} aria-pressed={!!mini}>
             <svg width="18" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1" y="1" width="16" height="14" rx="2"/><path fill="currentColor" d="M8 8H14V12H8Z"/></svg>
             {mini ? "Close mini timer" : canFloat ? "Float timer" : "Open mini timer"}
           </button>
           {!canFloat && <div className="hint">Regular popup · may sit behind other windows</div>}
           {notice && <div role="status">{notice}</div>}
-          <p className="timer-note">
-            25 min focus  /  5 min break
-          </p>
+          <details className="timer-config">
+            <summary>{durations.Focus/60000} min focus / {durations.Break/60000} min break <span>Edit</span></summary>
+            <form key={durations.Focus+":"+durations.Break} onSubmit={saveDurations}>
+              <label>Focus (min)<input name="focus" type="number" min="1" max="180" step="1" required defaultValue={durations.Focus/60000} disabled={isRunning || paused}/></label>
+              <label>Break (min)<input name="break" type="number" min="1" max="60" step="1" required defaultValue={durations.Break/60000} disabled={isRunning || paused}/></label>
+              <button type="submit" disabled={isRunning || paused}>Apply</button>
+              {(isRunning || paused) && <p>Reset the timer or finish the session to change duration.</p>}
+            </form>
+          </details>
           </div>
           {dial}
           <div className="today">
             <small>Today</small>
             <div className="stats" aria-live="polite">
               <div><b>{daily.length}</b> Sessions</div>
-              <div><b>{daily.length * 25}</b> Minutes</div>
+              <div><b>{daily.reduce((sum,session)=>sum+sessionMinutes(session),0)}</b> Minutes</div>
             </div>
         {/* PROGRESS */}
         <section className="progress-section">
@@ -534,8 +631,21 @@ function App() {
 
           </div>
         </section>
+        <details className="mission-log">
+          <summary><span>Mission log</span><small>{week.reduce((s,d)=>s+d.minutes,0)} min this week</small></summary>
+          <div className="mission-grid">
+            <section aria-label="Weekly focus minutes">
+              <h3>Last 7 days</h3>
+              <div className="week-chart" role="list">{week.map(d=><div key={d.date} role="listitem" className="week-day" title={d.date+": "+d.minutes+" minutes"}><span>{d.minutes}</span><div className="bar-track"><i style={{height:(d.minutes/peakMinutes*100)+"%"}} /></div><small>{d.label}</small></div>)}</div>
+            </section>
+            <section aria-label="Recent focus sessions">
+              <h3>Recent sessions</h3>
+              {recentSessions.length ? <ul>{recentSessions.map((session,i)=><li key={session.end+":"+i}><span>{session.taskLabel || tasks.find(t=>t.id===session.taskId)?.text || "Open focus"}<small>{new Date(session.end).toLocaleDateString(undefined,{month:"short",day:"numeric"})} {new Date(session.end).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</small></span><b>{sessionMinutes(session)} min</b></li>)}</ul> : <p>No completed sessions yet.</p>}
+            </section>
+          </div>
+        </details>
         <section className="queue" id="queue">
-        <h2>Tasks <small>{total - completed} open</small></h2>
+        <h2>Tasks <small>{total - completed} open / {dueSoon.length} due</small></h2>
         <div className="add-row">
           <input
             value={taskText}
@@ -547,6 +657,7 @@ function App() {
             aria-label="New task"
           />
 
+          <input className="task-due-input" type="date" aria-label="Due date (optional)" title="Optional due date" value={taskDue} onChange={e=>setTaskDue(e.target.value)}/>
           <button className="add-button" onClick={addTask}>
             + Add task
           </button>
@@ -555,7 +666,7 @@ function App() {
         {/* FILTERS */}
         <div className="tools-row">
           <div className="filters">
-            {["All", "Active", "Completed"].map(
+            {["All", "Today", "Active", "Completed"].map(
               (item) => (
                 <button
                   key={item} aria-pressed={filter === item}
@@ -621,7 +732,11 @@ function App() {
                 aria-label={`Delete ${task.text}`}
               >×</button>
 
-              {daily.some(s => s.taskId === task.id) && <small className="credit">{daily.filter(s => s.taskId === task.id).length * 25} min today</small>}
+              <details className="task-schedule">
+                <summary className={validDate(task.dueDate) && !task.completed && task.dueDate<todayKey ? "overdue" : ""}>{validDate(task.dueDate) ? (task.dueDate===todayKey ? "Due today" : (task.dueDate<todayKey && !task.completed ? "Overdue " : "Due ")+new Date(task.dueDate+"T00:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})) : "Schedule"}</summary>
+                <input type="date" aria-label={"Due date for "+task.text} value={validDate(task.dueDate)?task.dueDate:""} onChange={e=>setTasks(items=>items.map(t=>t.id===task.id?{...t,dueDate:e.target.value}:t))}/>
+              </details>
+              {daily.some(s => s.taskId === task.id) && <small className="credit">{daily.filter(s => s.taskId === task.id).reduce((sum,session)=>sum+sessionMinutes(session),0)} min today</small>}
               <details className="subtask-section">
                 <summary>{task.subtasks.length ? "Steps · " + task.subtasks.filter(t => t.completed).length + "/" + task.subtasks.length : "Add step"}</summary>
                 {task.subtasks.map((subtask) => (
@@ -708,6 +823,7 @@ function App() {
         </section>
         </div>
       </section>
+      {modeShift && <div key={modeShift.id} className={"mode-handoff "+(modeShift.target?"to-ultron":"to-jarvis")} style={{"--handoff-x":modeShift.x+"px","--handoff-y":modeShift.y+"px","--handoff-size":modeShift.size+"px"}} aria-hidden="true"><div className="handoff-scan"/><div className="handoff-orbit"><i/><i/><i/></div><div className="handoff-caption"><span>{modeShift.target?"J.A.R.V.I.S. → ULTRON":"ULTRON → J.A.R.V.I.S."}</span><b>{modeShift.target?"SYSTEM OVERRIDE":"SYSTEM RESTORED"}</b></div></div>}
       {mini && !mini.closed && createPortal(
         <section className={ultron ? "mini ultron" : "mini jarvis"} data-running={isRunning}>
           {modes}
