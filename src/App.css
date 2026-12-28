@@ -468,3 +468,27 @@ summary:hover { color:var(--a) }
  .top-row .voice summary { font-size:10px; }
  .top-row .command-toggle { font-size:10px; padding:4px 5px; }
 }
+/* End the handoff with a settled reactor and a distinct confirmation beat. */
+.handoff-active .dial>svg { animation:nano-seat 2.7s cubic-bezier(.22,.7,.26,1) both, material-lock 2.7s linear both; }
+.handoff-active .dial>svg .tooth-shutter { animation:tooth-install .72s cubic-bezier(.2,.9,.3,1) both; animation-delay:calc(.88s + var(--tooth-delay)); }
+.handoff-active .dial>svg .charge { animation:charge-seat 2.7s ease both }
+.handoff-active .timer-section .dial:after { content:""; position:absolute; inset:7%; border-radius:50%; border:2px solid var(--a); box-shadow:0 0 14px var(--b),inset 0 0 16px var(--b); pointer-events:none; opacity:0; animation:lock-confirm 2.7s ease both }
+.engine-progress i { animation-duration:2.06s; animation-timing-function:cubic-bezier(.3,.15,.5,1) }
+.engine-rings,.engine-aperture,.engine-wave,.handoff-sweep,.handoff-diagnostic,.engine-side { animation-duration:2.20s }
+.engine-blade { animation-duration:1.38s; animation-delay:calc(.38s + var(--blade-delay)); }
+.engine-lock { animation:lock-markers 2.7s both }
+.mode-handoff.mk2 { animation-name:handoff-finish-veil }
+.handoff-engine { animation:nano-finish-engine 2.7s both; }
+.engine-status { animation:status-release 2.7s both; }
+@keyframes material-lock {0%,23%{--nano-reveal:0deg}51%{--nano-reveal:210deg}71%,100%{--nano-reveal:360deg}}
+@keyframes nano-seat {0%,22%{opacity:.02;transform:scale(.76) rotate(-55deg);filter:brightness(.7)}43%{opacity:.50;transform:scale(.9) rotate(-19deg)}61%{opacity:.93;transform:scale(1.02) rotate(3deg);filter:brightness(1.13)}73%{opacity:1;transform:scale(.993) rotate(-1deg);filter:brightness(1.18)}84%,100%{opacity:1;transform:scale(1) rotate(0);filter:brightness(1)}}
+@keyframes charge-seat {0%,25%{opacity:.04;stroke-dashoffset:75}55%{opacity:.7;stroke-dashoffset:14}74%,100%{opacity:1;stroke-dashoffset:0}}
+@keyframes lock-confirm {0%,65%{opacity:0;transform:scale(.95)}75%{opacity:.72;transform:scale(1.004)}83%{opacity:.40;transform:scale(1.045)}95%,100%{opacity:0;transform:scale(1.08)}}
+@keyframes lock-markers {0%,43%{opacity:0;transform:scale(1.18)}63%{opacity:.65;transform:scale(1.035)}74%{opacity:1;transform:scale(.99)}81%{opacity:.70;transform:scale(1)}93%,100%{opacity:0;transform:scale(1.06)}}
+@keyframes handoff-finish-veil {0%{opacity:0;background:#0000}10%{opacity:1;background:#0003}37%{opacity:1;background:#0008}65%{opacity:1;background:#0002}83%{opacity:.80;background:#0000}94%,100%{opacity:0;background:#0000}}
+@keyframes nano-finish-engine {0%{opacity:0;transform:scale(.96)}9%,66%{opacity:1;transform:scale(1)}82%{opacity:.94;transform:scale(1)}100%{opacity:0;transform:scale(1.015)}}
+@keyframes status-release {0%,12%{opacity:0}20%,83%{opacity:1}96%,100%{opacity:0}}
+@keyframes stage-one {0%,5%{opacity:0}10%,24%{opacity:1}30%,100%{opacity:0}}
+@keyframes stage-two {0%,23%{opacity:0}29%,59%{opacity:1}67%,100%{opacity:0}}
+@keyframes stage-three {0%,61%{opacity:0}68%,92%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.handoff-active .timer-section .dial:after{display:none!important}}

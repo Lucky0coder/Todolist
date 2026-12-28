@@ -107,7 +107,7 @@ function NanoSwarm({ target }) {
       return {row,slot,a,from,to,phase:(slot/slots + row*.042)%1,tilt:(rand()-.5)*.9,facet:.65+rand()*.45};
     });
     const materialSize=radius*2*Math.PI/slots*.85;
-    const duration=2600;let start=null,frame=0, stopped=false;
+    const duration=2240;let start=null,frame=0, stopped=false;
     const ttLight=(t,target)=>-Math.PI/2+(target?-1:1)*t*tau*1.6;
     const paint=(stamp)=>{
       if(stopped)return;
@@ -125,7 +125,7 @@ function NanoSwarm({ target }) {
       }
       for(const p of particles){
         const tt=Math.max(0,Math.min(1,(t-p.delay*.65)/(1-p.delay*.60)));
-        const release=smooth(tt/.28), travel=smooth((tt-.13)/.48), lock=smooth((tt-.49)/.42);
+        const release=smooth(tt/.28), travel=smooth((tt-.13)/.48), lock=smooth((tt-.43)/.34);
         const orbitWeight=Math.sin(Math.PI*Math.min(1,Math.max(0,(tt-.07)/.82)))*.80;
         const spin=p.twist*travel*(1-lock);
         const theta=p.a+delta(p.a,p.b)*lock+spin;
@@ -136,7 +136,7 @@ function NanoSwarm({ target }) {
         const y=cy+Math.sin(theta)*radius*r-Math.cos(theta)*curl;
         const hue=smooth((tt-.23)/.46);
         const rgb=sourceColor.map((v,i)=>Math.round(lerp(v,targetColor[i],hue)));
-        const fade=smooth(tt/.15)*(1-smooth((tt-.88)/.12));
+        const fade=smooth(tt/.15)*(1-smooth((tt-.85)/.15));
         const alpha=fade*(.48+p.glint*.42);
         if(alpha<.008)continue;
         const color="rgb("+rgb.join(",")+")";
@@ -165,9 +165,9 @@ function NanoSwarm({ target }) {
       for(const tile of tiles){
         const dir=target?-1:1, slotPhase=target?tile.phase:1-tile.phase;
         const tt=Math.max(0,Math.min(1,(t-slotPhase*.12)/(1-.12)));
-        const release=smooth((tt-.07)/.24), settle=smooth((tt-.52)/.33);
+        const release=smooth((tt-.07)/.24), settle=smooth((tt-.45)/.30);
         const env=Math.sin(Math.PI*Math.max(0,Math.min(1,(tt-.04)/.88)));
-        const alpha=smooth(tt/.13)*(1-smooth((tt-.83)/.17));
+        const alpha=smooth(tt/.13)*(1-smooth((tt-.85)/.15));
         if(alpha<.01)continue;
         const bend=(tile.row-rows/2)*.16;
         const angle=tile.a+dir*(1.01+bend)*release*(1-settle);
