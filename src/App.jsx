@@ -1,26 +1,102 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import "./App.css";
 import "./bg.css";
 
 const durations = { Focus: 1500000, Break: 300000 };
 
+
+function read(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+  catch { return fallback; }
+}
+
+const dayKey = time => new Date(time).toDateString();
+const initial = { phase: "Focus", left: durations.Focus, deadline: null, taskId: null };
+
+function Reactor({ fraction }) {
+  return <svg viewBox="0 0 320 320" aria-hidden="true" fill="none" stroke="currentColor">
+    <g transform="rotate(-90 160 160)">
+      {[153,145,136,123,111,102].map((r,i) =>
+        <circle key={r} cx="160" cy="160" r={r} pathLength="360"
+          strokeWidth={[1,6,2,10,3,1][i]}
+          strokeDasharray={["82 8","1 2","24 6","28 2","2 4","360"][i]}
+          opacity={[.36,.7,.6,.18,.65,.55][i]} />)}
+      <circle cx="160" cy="160" r="123" pathLength="360" strokeWidth="9"
+        strokeDasharray="28 2" className="charge"
+        style={{clipPath:"url(#sweep)"}} />
+      <clipPath id="sweep"><path d={sector(fraction)} /></clipPath>
+      {Array.from({length:12},(_,i)=>
+        <path key={i} transform={`rotate(${i*30} 160 160)`} d="M298 160h12" strokeWidth="3"/>)}
+    </g>
+  </svg>
+}
+
+function sector(fraction) {
+  const angle = Math.min(fraction, .999999) * Math.PI * 2;
+  return `M160 160H320 A160 160 0 ${fraction > .5 ? 1 : 0} 1 ${160+160*Math.cos(angle)} ${160+160*Math.sin(angle)}Z`;
+}
+
+function readTheme() {
+  try { return localStorage.getItem("my-todo-theme") !== "light"; }
+  catch { return true; }
+}
+
+// Only persist intentional changes. A timer tick must never rewrite another tab's tasks.
+function useSavedValue(key, value, setError) {
+  const previous = useRef(value);
+  useEffect(() => {
+    if (previous.current === value) return;
+    previous.current = value;
+    try {
+      const encoded = typeof value === "string" ? value : JSON.stringify(value);
+      if (localStorage.getItem(key) !== encoded) localStorage.setItem(key, encoded);
+    } catch { setError(true); }
+  }, [key, value, setError]);
+}
+
 function App() {
   const [taskText, setTaskText] = useState("");
   const [priority, setPriority] = useState("Medium");
-  const [tasks, setTasks] = useState([]);
+  const [tasks, setTasks] = useState(() => read("my-todo-tasks", []));
   const [filter, setFilter] = useState("All");
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(() => readTheme());
 
   // Subtask input storage
   const [subtaskInputs, setSubtaskInputs] = useState({});
 
-  // Focus timer
-  const [phase, setPhase] = useState("Focus");
-  const [remaining, setRemaining] = useState(durations.Focus);
-  const [deadline, setDeadline] = useState(null);
+  const [focus, setFocus] = useState(() => read("orbit-focus-v1", {
+    timer: initial, selected: null, sessions: []
+  }));
+  const [now, setNow] = useState(Date.now);
+  const [storageError, setStorageError] = useState(false);
+  const { timer, selected, sessions } = focus;
+  const { phase, deadline, left, taskId } = timer;
+  const remaining = deadline === null ? left : Math.max(0, deadline - now);
   const isRunning = deadline !== null;
-  const paused = !isRunning && remaining < durations[phase];
+  const paused = !isRunning && left < durations[phase];
+  const locked = phase === "Focus" && (isRunning || paused);
+  const active = tasks.find(t => t.id === (locked ? taskId : selected));
+  const daily = sessions.filter(s => dayKey(s.end) === dayKey(now));
+
+  useSavedValue("my-todo-tasks", tasks, setStorageError);
+  useSavedValue("my-todo-theme", dark ? "dark" : "light", setStorageError);
+  useSavedValue("orbit-focus-v1", focus, setStorageError);
+
+  useEffect(() => {
+    const sync = ({ key }) => {
+      if (key === "my-todo-tasks") setTasks(read(key, []));
+      if (key === "my-todo-theme") setDark(readTheme());
+      if (key === "orbit-focus-v1") {
+        setNow(Date.now());
+        setFocus(read(key, { timer: initial, selected: null, sessions: [] }));
+      }
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+
+  const choose = id => setFocus(f => ({ ...f, selected: f.selected === id ? null : id }));
 
   // Add main task
   const addTask = () => {
@@ -45,6 +121,7 @@ function App() {
 
   // Complete main task
   const toggleTask = (id) => {
+    if (selected === id) choose(id);
     setTasks(
       tasks.map((task) =>
         task.id === id
@@ -56,6 +133,7 @@ function App() {
 
   // Delete main task
   const deleteTask = (id) => {
+    if (selected === id) choose(id);
     setTasks(tasks.filter((task) => task.id !== id));
   };
 
@@ -131,7 +209,7 @@ function App() {
   });
 
   // Date
-  const today = new Date().toLocaleDateString(undefined, {
+  const today = new Date(now).toLocaleDateString(undefined, {
     weekday: "long",
     year: "numeric",
     month: "long",
@@ -140,9 +218,8 @@ function App() {
 
   // Recalculate from the deadline even when background tabs delay callbacks.
   useEffect(() => {
-    if (deadline === null) return;
-    const tick = () => setRemaining(Math.max(0, deadline - Date.now()));
-    const interval = setInterval(tick, 250);
+    const tick = () => setNow(Date.now());
+    const interval = setInterval(tick, deadline === null ? 10000 : 250);
     document.addEventListener("visibilitychange", tick);
     return () => {
       clearInterval(interval);
@@ -152,23 +229,30 @@ function App() {
 
   useEffect(() => {
     if (remaining !== 0) return;
-    const next = phase === "Focus" ? "Break" : "Focus";
-    setDeadline(null);
-    setPhase(next);
-    setRemaining(durations[next]);
-  }, [remaining, phase]);
+    setFocus(f => {
+      if (f.timer !== timer) return f;
+      const next = phase === "Focus" ? "Break" : "Focus";
+      const end = deadline ?? now;
+      const history = f.sessions.filter(s => dayKey(s.end) === dayKey(now));
+      if (phase === "Focus" && dayKey(end) === dayKey(now)) {
+        history.push({ end, taskId });
+      }
+      return { ...f, sessions: history, timer: { ...initial, phase: next, left: durations[next] } };
+    });
+  }, [remaining, timer, phase, deadline, now, taskId]);
 
-  const startTimer = () => setDeadline(Date.now() + remaining);
+  const updateTimer = value => setFocus(f => ({ ...f, timer: value }));
+  const startTimer = () => {
+    const start = Date.now();
+    setNow(start);
+    updateTimer({ ...timer, deadline: start + left, taskId: paused ? taskId : selected });
+  };
   const pauseTimer = () => {
-    setRemaining(Math.max(0, deadline - Date.now()));
-    setDeadline(null);
+    const rest = deadline - Date.now();
+    if (rest <= 0) setNow(Date.now());
+    else updateTimer({ ...timer, left: rest, deadline: null });
   };
-
-  const resetTimer = () => {
-    setDeadline(null);
-    setPhase("Focus");
-    setRemaining(durations.Focus);
-  };
+  const resetTimer = () => updateTimer(initial);
 
   // Display timer
   const formatTime = (time) => {
@@ -189,7 +273,7 @@ function App() {
         {/* HEADER */}
         <header className="top-row">
           <div className="eyebrow">
-            YOUR PERSONAL TASK SPACE
+            ◈  ORBIT
           </div>
 
           <button
@@ -201,10 +285,14 @@ function App() {
           </button>
         </header>
 
-        <h1>My To-Do List</h1>
+        <h1>Focus dashboard</h1>
         <p className="today-date">{today}</p>
+        <nav><a href="#timer">Timer</a><a href="#queue">Tasks</a></nav>
 
-        {/* ADD TASK */}
+        {storageError && <p role="alert">Storage unavailable. Changes may not persist.</p>}
+        <div className="workspace">
+        <section className="queue" id="queue">
+        <h2>Task queue <small>{total - completed} open</small></h2>
         <div className="add-row">
           <input
             value={taskText}
@@ -248,41 +336,13 @@ function App() {
           </div>
         </section>
 
-        {/* FOCUS TIMER */}
-        <section className="timer-section">
-          <div className="timer-heading" role="status">
-            {phase} · {isRunning ? "Running" : paused ? "Paused" : "Ready"}
-          </div>
-          <div className="timer-display" role="timer" aria-label="Time remaining">
-            {formatTime(Math.ceil(remaining / 1000))}
-          </div>
-          <div className="timer-track" aria-hidden="true">
-            <div style={{ width: (100 * remaining / durations[phase]) + "%" }} />
-          </div>
-          <div className="timer-controls">
-            <button className="timer-button" onClick={isRunning ? pauseTimer : startTimer}>
-              {isRunning ? "Pause" : paused ? "Resume" : "Start"}
-            </button>
-            <button
-              className="timer-reset"
-              onClick={resetTimer}
-            >
-              ↻ Reset
-            </button>
-          </div>
-
-          <p className="timer-note">
-            25 minutes of focus · 5 minutes of rest
-          </p>
-        </section>
-
         {/* FILTERS */}
         <div className="tools-row">
           <div className="filters">
             {["All", "Active", "Completed"].map(
               (item) => (
                 <button
-                  key={item}
+                  key={item} aria-pressed={filter === item}
                   className={
                     filter === item
                       ? "filter-button selected"
@@ -301,7 +361,7 @@ function App() {
         <ul className="task-list">
           {visibleTasks.map((task) => (
             <li
-              key={task.id}
+              key={task.id} data-focus={active?.id === task.id}
               className={
                 task.completed
                   ? "task-item completed"
@@ -327,16 +387,25 @@ function App() {
                 {task.priority}
               </span>
 
+              {!task.completed && <button className="pick" disabled={locked}
+                aria-label={`Focus on ${task.text}`} aria-pressed={selected === task.id}
+                onClick={() => {
+                  choose(task.id);
+                  if (selected !== task.id && window.matchMedia("(max-width:760px)").matches) {
+                    document.querySelector(".timer-button").focus();
+                  }
+                }}>
+                {active?.id === task.id ? "Focused" : "Focus"}
+              </button>}
               <button
                 className="delete-button"
                 onClick={() => deleteTask(task.id)}
                 aria-label={`Delete ${task.text}`}
-              >
-                
-              </button>
+              >×</button>
 
-              {/* SUBTASKS */}
-              <div className="subtask-section">
+              {daily.some(s => s.taskId === task.id) && <small className="credit">{daily.filter(s => s.taskId === task.id).length * 25} min today</small>}
+              <details className="subtask-section">
+                <summary>Steps · {task.subtasks.filter(t => t.completed).length}/{task.subtasks.length}</summary>
                 {task.subtasks.map((subtask) => (
                   <label
                     key={subtask.id}
@@ -381,11 +450,11 @@ function App() {
                       e.key === "Enter" &&
                       addSubtask(task.id)
                     }
-                    placeholder="Add a smaller step..."
+                    aria-label={`New step for ${task.text}`} placeholder="Add a smaller step..."
                   />
 
                   <button
-                    className="subtask-add-button"
+                    className="subtask-add-button" aria-label="Add step"
                     onClick={() =>
                       addSubtask(task.id)
                     }
@@ -393,7 +462,7 @@ function App() {
                     +
                   </button>
                 </div>
-              </div>
+              </details>
             </li>
           ))}
         </ul>
@@ -403,7 +472,7 @@ function App() {
           <div className="empty-state">
             {tasks.length === 0 ? (
               <>
-                <div className="empty-icon">✦</div>
+                <div className="empty-icon">◎</div>
                 <p>Your list is clear.</p>
                 <span>
                   Add a task above to get started.
@@ -418,10 +487,47 @@ function App() {
           </div>
         )}
 
-        {/* FOOTER */}
-        <footer className="todo-footer">
-          Small steps. Steady progress.
-        </footer>
+        </section>
+        {/* FOCUS TIMER */}
+        <section className="timer-section" id="timer">
+          <h2>Focus timer</h2>
+          <div className="dial">
+          <Reactor fraction={remaining / durations[phase]} />
+          <div className="readout">
+          <div className="timer-heading" role="status">
+            {phase} · {isRunning ? "Running" : paused ? "Paused" : "Ready"}
+          </div>
+          <div className="timer-display" role="timer" aria-label="Time remaining">
+            {formatTime(Math.ceil(remaining / 1000))}
+          </div>
+          <small>MIN : SEC</small>
+          </div></div>
+          <div className="target">
+            <small>{locked ? "Current task" : "Next task"}</small>
+            <strong>{active?.text ?? (locked ? "Open focus" : "No task selected")}</strong>
+          </div>
+          <div className="timer-controls">
+            <button className="timer-button" onClick={isRunning ? pauseTimer : startTimer}>
+              {isRunning ? "Pause" : paused ? "Resume" : "Start"}
+            </button>
+            <button
+              className="timer-reset"
+              onClick={resetTimer}
+            >
+              ↻ Reset
+            </button>
+          </div>
+
+          <p className="timer-note">
+            25 minutes of focus · 5 minutes of rest
+          </p>
+        <div className="stats" aria-live="polite">
+            <div><b>{daily.length}</b> Sessions today</div>
+            <div><b>{daily.length * 25}</b> Minutes today</div>
+          </div>
+        </section>
+
+        </div>
 
       </section>
     </main>
