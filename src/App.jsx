@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 
 import { useState, useEffect, useRef } from "react";
 import "./App.css";
@@ -14,20 +15,38 @@ function read(key, fallback) {
 const dayKey = time => new Date(time).toDateString();
 const initial = { phase: "Focus", left: durations.Focus, deadline: null, taskId: null };
 
-function Reactor({ fraction }) {
-  return <svg viewBox="0 0 320 320" aria-hidden="true" fill="none" stroke="currentColor">
+function Reactor({ fraction, ultron }) {
+  const teeth = ultron ? 6 : 12;
+  const segments = ultron ? "11 1" : "3.4 .6";
+  return <svg viewBox="-15 -15 350 350" aria-hidden="true" fill="none" stroke="currentColor">
+    <defs><clipPath id="sweep"><path d={sector(fraction)} /></clipPath></defs>
     <g transform="rotate(-90 160 160)">
-      {[153,145,136,123,111,102].map((r,i) =>
-        <circle key={r} cx="160" cy="160" r={r} pathLength="360"
-          strokeWidth={[1,6,2,10,3,1][i]}
-          strokeDasharray={["82 8","1 2","24 6","28 2","2 4","360"][i]}
-          opacity={[.36,.7,.6,.18,.65,.55][i]} />)}
-      <circle cx="160" cy="160" r="123" pathLength="360" strokeWidth="9"
-        strokeDasharray="28 2" className="charge"
-        style={{clipPath:"url(#sweep)"}} />
-      <clipPath id="sweep"><path d={sector(fraction)} /></clipPath>
-      {Array.from({length:12},(_,i)=>
-        <path key={i} transform={`rotate(${i*30} 160 160)`} d="M298 160h12" strokeWidth="3"/>)}
+      <g className="rotor">
+        <circle cx="160" cy="160" r="148" strokeDasharray="1 3" pathLength="480" strokeWidth="5" opacity=".65"/>
+        <circle cx="160" cy="160" r="155" strokeWidth="1.5" strokeDasharray={ultron ? "42 18" : "63 4 5 18"} pathLength="360"/>
+        <circle cx="160" cy="160" r="140" strokeDasharray="14 6" pathLength="360" opacity=".65"/>
+      </g>
+      {Array.from({length:teeth},(_,i)=>
+        <g key={i} transform={"rotate(" + i*360/teeth + " 160 160)"}>
+          {ultron ? <>
+            <path d="M304 92L315 103V217L304 228M320 138V182" strokeWidth="2"/>
+            <path d="M310 126L304 134V186L310 194Z" fill="currentColor"/>
+            <path d="M249 118L255 124V196L249 202" opacity=".6"/>
+          </> : <>
+            <path d="M317 137L322 142V178L317 183" opacity=".65"/>
+            <path d="M298 160H316" strokeWidth="2"/>
+            <circle cx="322" cy="160" r="2" fill="currentColor"/>
+          </>}
+          <path d="M267 160H275M268 155H272M268 165H272" />
+        </g>)}
+      <circle cx="160" cy="160" r="132" opacity=".5"/>
+      <circle cx="160" cy="160" r="122" pathLength="360" strokeWidth="10" strokeDasharray={segments} opacity=".16"/>
+      <g clipPath="url(#sweep)">
+        <circle cx="160" cy="160" r="122" pathLength="360" strokeWidth="10" strokeDasharray={segments} className="charge"/>
+        <circle cx="160" cy="160" r="113" strokeWidth="1.5"/>
+      </g>
+      <circle cx="160" cy="160" r="101" opacity=".45" strokeDasharray="1 2"/>
+      <circle cx="160" cy="160" r="94" opacity=".5" strokeDasharray={ultron ? "34 26" : "78 12"} pathLength="360"/>
     </g>
   </svg>
 }
@@ -38,8 +57,8 @@ function sector(fraction) {
 }
 
 function readTheme() {
-  try { return localStorage.getItem("my-todo-theme") !== "light"; }
-  catch { return true; }
+  try { return localStorage.getItem("my-todo-theme") === "ultron"; }
+  catch { return false; }
 }
 
 // Only persist intentional changes. A timer tick must never rewrite another tab's tasks.
@@ -55,11 +74,82 @@ function useSavedValue(key, value, setError) {
   }, [key, value, setError]);
 }
 
+function VoiceCheck({ running, remaining, reset }) {
+  const speech = window.speechSynthesis;
+  const [enabled, setEnabled] = useState(false);
+  const [due, setDue] = useState(15 * 60000);
+  const [prompt, setPrompt] = useState(false);
+  const [error, setError] = useState("");
+  const [voice, setVoice] = useState(null);
+
+  useEffect(() => {
+    if (!speech) return;
+    const refresh = () => setVoice(speech.getVoices().find(v => v.localService && /^en/i.test(v.lang)));
+    refresh();
+    speech.addEventListener("voiceschanged", refresh);
+    return () => {
+      speech.removeEventListener("voiceschanged", refresh);
+      speech.cancel();
+    };
+  }, [speech]);
+
+  function say() {
+    if (!voice || !speech) return;
+    speech.cancel();
+    setError("");
+    const line = new SpeechSynthesisUtterance("Still with me, sir? Time to refocus.");
+    line.voice = voice;
+    line.lang = voice.lang;
+    line.rate = 0.95;
+    line.onerror = e => {
+      if (!["interrupted", "canceled"].includes(e.error)) setError("Speech unavailable. Try Test again.");
+    };
+    speech.speak(line);
+  }
+
+  useEffect(() => {
+    if (!running || !enabled) {
+      speech?.cancel();
+      setPrompt(false);
+    }
+    if (reset) setDue(15 * 60000);
+  }, [running, enabled, reset, speech]);
+
+  useEffect(() => {
+    if (enabled && running && voice && due && remaining <= due && remaining > 0) {
+      setDue(null);
+      setPrompt(true);
+      say();
+    }
+  }, [enabled, running, voice, due, remaining]);
+
+  const dismiss = () => { speech?.cancel(); setPrompt(false); };
+  return <div className="voice">
+    <details>
+      <summary>Voice check · {enabled ? "On" : "Off"}</summary>
+      <div className="settings">
+        <p>One timed cue at 10 focus minutes. If enabled later, it needs 10 more minutes. No activity monitoring. Keep this tab open.</p>
+        {voice ? <>
+          <button aria-pressed={enabled} onClick={() => { if (!enabled && remaining < 15 * 60000) setDue(Math.max(0,remaining - 600000)); setEnabled(!enabled); }}>{enabled ? "Disable" : "Enable"}</button>
+          <button onClick={say}>Test</button>
+          <button onClick={dismiss}>Mute now</button>
+        </> : <p>No local English voice available.</p>}
+        {error && <p role="status">{error}</p>}
+      </div>
+    </details>
+    {prompt && <div className="cue" role="status">
+      <span>Time to refocus</span>
+      {remaining > 300000 && <button onClick={() => { dismiss(); setDue(remaining - 300000); }}>Snooze 5m</button>}
+      <button onClick={dismiss}>Dismiss</button>
+    </div>}
+  </div>
+}
+
 function App() {
   const [taskText, setTaskText] = useState("");
   const [tasks, setTasks] = useState(() => read("my-todo-tasks", []));
   const [filter, setFilter] = useState("All");
-  const [dark, setDark] = useState(() => readTheme());
+  const [ultron, setUltron] = useState(() => readTheme());
 
   // Subtask input storage
   const [subtaskInputs, setSubtaskInputs] = useState({});
@@ -79,13 +169,13 @@ function App() {
   const daily = sessions.filter(s => dayKey(s.end) === dayKey(now));
 
   useSavedValue("my-todo-tasks", tasks, setStorageError);
-  useSavedValue("my-todo-theme", dark ? "dark" : "light", setStorageError);
+  useSavedValue("my-todo-theme", ultron ? "ultron" : "jarvis", setStorageError);
   useSavedValue("orbit-focus-v1", focus, setStorageError);
 
   useEffect(() => {
     const sync = ({ key }) => {
       if (key === "my-todo-tasks") setTasks(read(key, []));
-      if (key === "my-todo-theme") setDark(readTheme());
+      if (key === "my-todo-theme") setUltron(readTheme());
       if (key === "orbit-focus-v1") {
         setNow(Date.now());
         setFocus(read(key, { timer: initial, selected: null, sessions: [] }));
@@ -96,6 +186,44 @@ function App() {
   }, []);
 
   const choose = id => setFocus(f => ({ ...f, selected: f.selected === id ? null : id }));
+
+  const [mini, setMini] = useState(null);
+  const [notice, setNotice] = useState("");
+  const canFloat = !!window.documentPictureInPicture?.requestWindow;
+
+  useEffect(() => {
+    if (!mini) return;
+    const closed = () => setMini(null);
+    const close = () => mini.close();
+    mini.addEventListener("pagehide", closed);
+    window.addEventListener("pagehide", close);
+    return () => {
+      mini.removeEventListener("pagehide", closed);
+      window.removeEventListener("pagehide", close);
+      close();
+    };
+  }, [mini]);
+
+  const openMini = async () => {
+    if (mini) { mini.close(); setMini(null); return; }
+    setNotice("");
+    try {
+      const popup = canFloat
+        ? await window.documentPictureInPicture.requestWindow({ width: 330, height: 420 })
+        : window.open("", "_blank", "popup,width=330,height=420");
+      if (!popup) throw Error("Popup blocked");
+      popup.document.title = "Orbit timer";
+      const styles = popup.document.createElement("style");
+      styles.textContent = Array.from(document.styleSheets)
+        .filter(sheet => !sheet.href || new URL(sheet.href).origin === location.origin)
+        .flatMap(sheet => Array.from(sheet.cssRules, rule => rule.cssText))
+        .join("\n");
+      popup.document.head.appendChild(styles);
+      setMini(popup);
+    } catch {
+      setNotice("Could not open the timer. Allow popups or use the tab title countdown.");
+    }
+  };
 
   // Add main task
   const addTask = () => {
@@ -261,51 +389,91 @@ function App() {
     ).padStart(2, "0")}`;
   };
 
+  const clock = formatTime(Math.ceil(remaining / 1000));
+  useEffect(() => {
+    document.title = clock + " · " + phase + " | Orbit";
+    if (mini && !mini.closed) mini.document.title = document.title;
+  }, [clock, phase, mini]);
+
+  const modes = (
+<div className="modes" role="group" aria-label="Interface mode">
+            <button aria-pressed={!ultron} onClick={() => setUltron(false)}>Jarvis</button>
+            <button aria-pressed={ultron} onClick={() => setUltron(true)}>Ultron</button>
+          </div>
+  );
+
+  const controls = (
+<div className="timer-controls">
+            <button className="timer-button" onClick={isRunning ? pauseTimer : startTimer}>
+              {isRunning ? "Pause" : paused ? "Resume" : "Start"}
+            </button>
+            <button
+              className="timer-reset"
+              onClick={resetTimer}
+            >
+              ↻ Reset
+            </button>
+          </div>
+  );
+
+  const dial = (
+<div className="dial">
+          <Reactor key={String(ultron)} ultron={ultron} fraction={remaining / durations[phase]} />
+          <div className="readout">
+          <div key={phase + isRunning + paused} className="timer-heading" role="status">
+            {phase} · {isRunning ? "Running" : paused ? "Paused" : "Ready"}
+          </div>
+          <div className="timer-display" role="timer" aria-label="Time remaining">
+            {clock}
+          </div>
+          <small>{Math.ceil(100 * remaining / durations[phase])}% LEFT</small>
+          </div></div>
+  );
+
   return (
     <main
-      className={`todo-page ${dark ? "dark" : "light"}`}
+      className={`todo-page ${ultron ? "ultron" : "jarvis"}`}
     >
       <section className="todo-card">
 
         {/* HEADER */}
         <header className="top-row">
-          <div className="eyebrow">
-            ◈  ORBIT
-          </div>
-
-          <button
-            className="theme-button"
-            onClick={() => setDark(!dark)}
-            aria-label="Toggle dark and light mode"
-          >
-            {dark ? "☀ Light" : "☾ Dark"}
-          </button>
+          <h1>
+            <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d={ultron ? "M2 8L20 18L38 8L31 29L20 36L9 29ZM12 18L20 24L28 18" : "M20 2L36 11V29L20 38L4 29V11ZM10 14H30L20 30Z"} />
+            </svg>
+            ORBIT
+          </h1>
+          <p className="today-date">{today}</p>
+          {ultron && <VoiceCheck running={isRunning && phase === "Focus" && remaining > 0} remaining={remaining} reset={!locked} />}
+          {modes}
         </header>
-
-        <h1>Focus dashboard</h1>
-        <p className="today-date">{today}</p>
-        <nav><a href="#timer">Timer</a><a href="#queue">Tasks</a></nav>
-
         {storageError && <p role="alert">Storage unavailable. Changes may not persist.</p>}
         <div className="workspace">
-        <section className="queue" id="queue">
-        <h2>Task queue <small>{total - completed} open</small></h2>
-        <div className="add-row">
-          <input
-            value={taskText}
-            onChange={(e) => setTaskText(e.target.value)}
-            onKeyDown={(e) =>
-              e.key === "Enter" && addTask()
-            }
-            placeholder="What needs to get done?"
-            aria-label="New task"
-          />
-
-          <button className="add-button" onClick={addTask}>
-            + Add task
+        <section className="timer-section" id="timer" aria-label="Focus timer" data-running={isRunning}>
+          <div className="station">
+          <div className="target">
+            <small>{locked ? "Current task" : "Next task"}</small>
+            <strong>{active?.text ?? (locked ? "Open focus" : "Choose a task")}</strong>
+          </div>
+          {controls}
+          <button className="float" onClick={openMini} aria-pressed={!!mini}>
+            <svg width="18" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1" y="1" width="16" height="14" rx="2"/><path fill="currentColor" d="M8 8H14V12H8Z"/></svg>
+            {mini ? "Close mini timer" : canFloat ? "Float timer" : "Open mini timer"}
           </button>
-        </div>
-
+          {!canFloat && <div className="hint">Regular popup · may sit behind other windows</div>}
+          {notice && <div role="status">{notice}</div>}
+          <p className="timer-note">
+            25 min focus  /  5 min break
+          </p>
+          </div>
+          {dial}
+          <div className="today">
+            <small>Today</small>
+            <div className="stats" aria-live="polite">
+              <div><b>{daily.length}</b> Sessions</div>
+              <div><b>{daily.length * 25}</b> Minutes</div>
+            </div>
         {/* PROGRESS */}
         <section className="progress-section">
           <div className="progress-labels">
@@ -322,6 +490,26 @@ function App() {
             />
           </div>
         </section>
+
+          </div>
+        </section>
+        <section className="queue" id="queue">
+        <h2>Tasks <small>{total - completed} open</small></h2>
+        <div className="add-row">
+          <input
+            value={taskText}
+            onChange={(e) => setTaskText(e.target.value)}
+            onKeyDown={(e) =>
+              e.key === "Enter" && addTask()
+            }
+            placeholder="What needs to get done?"
+            aria-label="New task"
+          />
+
+          <button className="add-button" onClick={addTask}>
+            + Add task
+          </button>
+        </div>
 
         {/* FILTERS */}
         <div className="tools-row">
@@ -394,7 +582,7 @@ function App() {
 
               {daily.some(s => s.taskId === task.id) && <small className="credit">{daily.filter(s => s.taskId === task.id).length * 25} min today</small>}
               <details className="subtask-section">
-                <summary>Steps · {task.subtasks.filter(t => t.completed).length}/{task.subtasks.length}</summary>
+                <summary>{task.subtasks.length ? "Steps · " + task.subtasks.filter(t => t.completed).length + "/" + task.subtasks.length : "Add step"}</summary>
                 {task.subtasks.map((subtask) => (
                   <label
                     key={subtask.id}
@@ -477,52 +665,17 @@ function App() {
         )}
 
         </section>
-        {/* FOCUS TIMER */}
-        <section className="timer-section" id="timer">
-          <h2>Focus timer</h2>
-          <div className="dial">
-          <Reactor fraction={remaining / durations[phase]} />
-          <div className="readout">
-          <div className="timer-heading" role="status">
-            {phase} · {isRunning ? "Running" : paused ? "Paused" : "Ready"}
-          </div>
-          <div className="timer-display" role="timer" aria-label="Time remaining">
-            {formatTime(Math.ceil(remaining / 1000))}
-          </div>
-          <small>MIN : SEC</small>
-          </div></div>
-          <div className="target">
-            <small>{locked ? "Current task" : "Next task"}</small>
-            <strong>{active?.text ?? (locked ? "Open focus" : "No task selected")}</strong>
-          </div>
-          <div className="timer-controls">
-            <button className="timer-button" onClick={isRunning ? pauseTimer : startTimer}>
-              {isRunning ? "Pause" : paused ? "Resume" : "Start"}
-            </button>
-            <button
-              className="timer-reset"
-              onClick={resetTimer}
-            >
-              ↻ Reset
-            </button>
-          </div>
-
-          <p className="timer-note">
-            25 minutes of focus · 5 minutes of rest
-          </p>
-        <div className="stats" aria-live="polite">
-            <div><b>{daily.length}</b> Sessions today</div>
-            <div><b>{daily.length * 25}</b> Minutes today</div>
-          </div>
-        </section>
-
         </div>
-
       </section>
+      {mini && !mini.closed && createPortal(
+        <section className={ultron ? "mini ultron" : "mini jarvis"} data-running={isRunning}>
+          {modes}
+          {dial}
+          <strong title={active?.text}>{active?.text ?? "Open focus"}</strong>
+          {controls}
+        </section>, mini.document.body)}
     </main>
   );
 }
-
-
 
 export default App;
