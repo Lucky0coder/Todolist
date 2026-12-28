@@ -167,3 +167,8 @@ summary:hover { color:var(--a) }
 .modes button { transition:background .28s,color .28s,border-color .28s,box-shadow .28s }
 @media(max-width:760px) { .today-date { min-height:18px } }
 @media(prefers-reduced-motion:reduce) { .modes button { transition:none } }
+
+.jarvis .settings,.jarvis .cue { background:#07151b; }
+.voice-label { display:block; font-size:12px; margin:4px 0; }
+.voice-select { width:100%; max-width:100%; color:inherit; background:#0a1014; border:1px solid var(--line); border-radius:5px; padding:7px; font:inherit; margin-bottom:8px; }
+.voice-profile { font-size:12px; line-height:1.4; }

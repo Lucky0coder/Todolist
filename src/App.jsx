@@ -74,17 +74,41 @@ function useSavedValue(key, value, setError) {
   }, [key, value, setError]);
 }
 
-function VoiceCheck({ running, remaining, reset }) {
+const VOICE_PROFILES = {
+  jarvis: { name: "J.A.R.V.I.S.", rate: 1.03, pitch: 0.88, text: "Pardon the interruption, sir. Shall we return to the task at hand?" },
+  ultron: { name: "ULTRON", rate: 0.82, pitch: 0.52, text: "Distraction is a defect. Correct it. Return to the task." },
+};
+
+function preferredVoices(voices) {
+  const candidates = voices.filter(v => v.localService && /^en/i.test(v.lang));
+  const isMasculine = v => /\b(george|daniel|arthur|oliver|ryan|david|mark|guy|james|fred|alex|male|thomas)\b/i.test(v.name || "");
+  const jarvis = candidates.find(v => /^en[-_]GB/i.test(v.lang) && isMasculine(v))
+    || candidates.find(v => /^en[-_]GB/i.test(v.lang))
+    || candidates.find(isMasculine) || candidates[0];
+  const others = candidates.filter(v => v !== jarvis);
+  const ultron = others.find(v => /^en[-_]US/i.test(v.lang) && isMasculine(v))
+    || others.find(isMasculine)
+    || others.find(v => /^en[-_]US/i.test(v.lang))
+    || others[0] || jarvis;
+  return { candidates, jarvis, ultron };
+}
+
+function VoiceCheck({ running, remaining, reset, ultron }) {
   const speech = window.speechSynthesis;
   const [enabled, setEnabled] = useState(false);
   const [due, setDue] = useState(15 * 60000);
   const [prompt, setPrompt] = useState(false);
   const [error, setError] = useState("");
-  const [voice, setVoice] = useState(null);
+  const mode = ultron ? "ultron" : "jarvis";
+  const profile = VOICE_PROFILES[mode];
+  const [voices, setVoices] = useState([]);
+  const [selected, setSelected] = useState(() => { try { return localStorage.getItem("orbit-voice-" + mode) || ""; } catch { return ""; } });
+  const preferred = preferredVoices(voices);
+  const voice = preferred.candidates.find(v => (v.voiceURI || v.name) === selected) || preferred[mode];
 
   useEffect(() => {
     if (!speech) return;
-    const refresh = () => setVoice(speech.getVoices().find(v => v.localService && /^en/i.test(v.lang)));
+    const refresh = () => setVoices(speech.getVoices());
     refresh();
     speech.addEventListener("voiceschanged", refresh);
     return () => {
@@ -97,10 +121,11 @@ function VoiceCheck({ running, remaining, reset }) {
     if (!voice || !speech) return;
     speech.cancel();
     setError("");
-    const line = new SpeechSynthesisUtterance("Still with me, sir? Time to refocus.");
+    const line = new SpeechSynthesisUtterance(profile.text);
     line.voice = voice;
     line.lang = voice.lang;
-    line.rate = 0.95;
+    line.rate = profile.rate;
+    line.pitch = profile.pitch;
     line.onerror = e => {
       if (!["interrupted", "canceled"].includes(e.error)) setError("Speech unavailable. Try Test again.");
     };
@@ -130,6 +155,12 @@ function VoiceCheck({ running, remaining, reset }) {
       <div className="settings">
         <p>One timed cue at 10 focus minutes. If enabled later, it needs 10 more minutes. No activity monitoring. Keep this tab open.</p>
         {voice ? <>
+          <label className="voice-label" htmlFor={"voice-" + mode}>{profile.name} voice</label>
+          <select className="voice-select" id={"voice-" + mode} value={selected} onChange={e => { const value = e.target.value; speech?.cancel(); setSelected(value); try { localStorage.setItem("orbit-voice-" + mode, value); } catch {} }}>
+            <option value="">Automatic ({preferred[mode]?.name || "device voice"})</option>
+            {preferred.candidates.filter(v => v.voiceURI || v.name).map(v => <option key={v.voiceURI || v.name} value={v.voiceURI || v.name}>{v.name} ({v.lang})</option>)}
+          </select>
+          <p className="voice-profile">{ultron ? "Low, slow, cold and commanding." : "Composed, crisp and British where available."} {preferred.jarvis === preferred.ultron ? "Only one local voice is available; distinct pitch and pacing are applied." : "Each mode uses its own voice profile."}</p>
           <button aria-pressed={enabled} onClick={() => { if (!enabled && remaining < 15 * 60000) setDue(Math.max(0,remaining - 600000)); setEnabled(!enabled); }}>{enabled ? "Disable" : "Enable"}</button>
           <button onClick={say}>Test</button>
           <button onClick={dismiss}>Mute now</button>
@@ -445,7 +476,7 @@ function App() {
             ORBIT
           </h1>
           <p className="today-date">{today}</p>
-          {ultron && <VoiceCheck running={isRunning && phase === "Focus" && remaining > 0} remaining={remaining} reset={!locked} />}
+          <VoiceCheck key={ultron ? "ultron" : "jarvis"} ultron={ultron} running={isRunning && phase === "Focus" && remaining > 0} remaining={remaining} reset={!locked} />
           {modes}
         </header>
         {storageError && <p role="alert">Storage unavailable. Changes may not persist.</p>}
