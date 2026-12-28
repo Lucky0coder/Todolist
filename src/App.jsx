@@ -70,7 +70,7 @@ function NanoSwarm({ target }) {
     el.width = Math.round(width*dpr); el.height = Math.round(height*dpr);
     ctx.setTransform(dpr,0,0,dpr,0,0);
     const cx=width/2, cy=height/2, radius=Math.min(width,height)*.294, tau=Math.PI*2;
-    const count = width < 680 ? 850 : 1200;
+    const count = width < 680 ? 650 : 960;
     let seed=target?480127:710513;
     const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
     const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
@@ -94,13 +94,25 @@ function NanoSwarm({ target }) {
     });
     const sourceColor=target?[79,242,255]:[255,73,93];
     const targetColor=target?[255,53,77]:[66,232,255];
-    const duration=3250;let start=null,frame=0, stopped=false;
+    // Interlocking lattice: plate positions form continuous rings instead of independent sparks.
+    const rows=width<680?5:6, slots=width<680?86:112;
+    const tiles=Array.from({length:rows*slots},(_,i)=>{
+      const row=Math.floor(i/slots), slot=i%slots, a=(slot+(row%2)*.5)/slots*tau;
+      const band=.59+row*.082+(rand()-.5)*.017;
+      const from=(target ? 1 : polygon(a)) * band;
+      const to=(target ? polygon(a) : 1) * band;
+      return {row,slot,a,from,to,phase:(slot/slots + row*.042)%1,tilt:(rand()-.5)*.9,facet:.65+rand()*.45};
+    });
+    const materialSize=radius*2*Math.PI/slots*.85;
+    const duration=3600;let start=null,frame=0, stopped=false;
+    const ttLight=(t,target)=>-Math.PI/2+(target?-1:1)*t*tau*1.6;
     const paint=(stamp)=>{
       if(stopped)return;
       if(start===null)start=stamp;
       const t=Math.min(1,(stamp-start)/duration);
       ctx.clearRect(0,0,width,height);
       const energy=Math.sin(Math.PI*Math.min(1,t))*Math.sin(Math.PI*Math.min(1,t));
+      const wave=smooth((t-.14)/.40)*(1-smooth((t-.48)/.41));
       // A soft, continuous field behind the solid platelets, not a full-screen flash.
       if(energy>.015){
         const haze=ctx.createRadialGradient(cx,cy,radius*.55,cx,cy,radius*1.68);
@@ -111,11 +123,11 @@ function NanoSwarm({ target }) {
       for(const p of particles){
         const tt=Math.max(0,Math.min(1,(t-p.delay*.65)/(1-p.delay*.60)));
         const release=smooth(tt/.28), travel=smooth((tt-.13)/.48), lock=smooth((tt-.49)/.42);
-        const orbitWeight=Math.sin(Math.PI*Math.min(1,Math.max(0,(tt-.07)/.82)));
+        const orbitWeight=Math.sin(Math.PI*Math.min(1,Math.max(0,(tt-.07)/.82)))*.80;
         const spin=p.twist*travel*(1-lock);
         const theta=p.a+delta(p.a,p.b)*lock+spin;
         const ripple=Math.sin(p.phase+tt*11)*.10*orbitWeight;
-        const r=lerp(lerp(p.source,p.orbit,release),p.dest,lock)+ripple;
+        const r=lerp(lerp(p.source,lerp(p.orbit,1.27,.55),release),p.dest,lock)+ripple;
         const curl=(target?-1:1)*Math.sin(p.phase+tt*8)*radius*.12*orbitWeight;
         const x=cx+Math.cos(theta)*radius*r+Math.sin(theta)*curl;
         const y=cy+Math.sin(theta)*radius*r-Math.cos(theta)*curl;
@@ -128,7 +140,7 @@ function NanoSwarm({ target }) {
         // Velocity tails turn drifting platelets into coherent nanite streams.
         if(p.px!==null && orbitWeight>.12 && (p.large||p.glint>.73)){
           ctx.globalAlpha=alpha*orbitWeight*.48;ctx.strokeStyle=color;ctx.lineWidth=p.large?1.15:.58;
-          ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(p.px-x)*3.2,y+(p.py-y)*3.2);ctx.stroke();
+          const dx=p.px-x,dy=p.py-y,stretch=Math.min(3.2,radius*.18/Math.max(.001,Math.hypot(dx,dy)));ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx*stretch,y+dy*stretch);ctx.stroke();
         }
         p.px=x;p.py=y;
         ctx.save();ctx.translate(x,y);ctx.rotate(theta+Math.PI/2+p.phase*(1-lock)*.42);
@@ -143,6 +155,54 @@ function NanoSwarm({ target }) {
           ctx.fillStyle=color;ctx.fillRect(-p.scale*.7,-p.scale*.36,p.scale*1.55,p.scale*.72);
         }
         ctx.restore();
+      }
+      // Three-dimensional facets: actual directional normals, depth ordering and metallic face shading.
+      // The lattice rolls out in a coherent helix, changes colour at the material front, then locks in place.
+      const states=[];
+      for(const tile of tiles){
+        const dir=target?-1:1, slotPhase=target?tile.phase:1-tile.phase;
+        const tt=Math.max(0,Math.min(1,(t-slotPhase*.12)/(1-.12)));
+        const release=smooth((tt-.07)/.24), settle=smooth((tt-.52)/.33);
+        const env=Math.sin(Math.PI*Math.max(0,Math.min(1,(tt-.04)/.88)));
+        const alpha=smooth(tt/.13)*(1-smooth((tt-.83)/.17));
+        if(alpha<.01)continue;
+        const bend=(tile.row-rows/2)*.16;
+        const angle=tile.a+dir*(1.01+bend)*release*(1-settle);
+        const r=lerp(tile.from,tile.to,settle)+env*(.20+.11*Math.sin(tile.a*3+tile.row*.55+tt*6)+.04*Math.sin(tile.a*8+tile.row*1.1));
+        const z=radius*.68*env*Math.sin(angle+tile.row*.62+dir*tt*4.6);
+        const persp=1/(1+z/(radius*4));
+        const x=cx+Math.cos(angle)*r*radius*persp;
+        const y=cy+Math.sin(angle)*r*radius*persp*(1-.13*env)+z*.13;
+        const flip=tile.tilt+env*(Math.sin(tile.a*2+tile.row*.52+tt*8));
+        const hue=smooth((tt-.27+Math.sin(tile.a+dir*tt*4)*.07)/.27);
+        states.push({tile,angle,z,persp,x,y,flip,alpha,hue,env,settle});
+      }
+      states.sort((a,b)=>b.z-a.z);
+      for(const q of states){
+        const light=.48+.52*Math.cos(q.angle-ttLight(t,target)+q.flip*.8);
+        const rgb=sourceColor.map((v,i)=>Math.round(lerp(v,targetColor[i],q.hue)));
+        const glint=Math.max(0,Math.cos(q.angle-ttLight(t,target)+.3))**7;
+        const h=materialSize*(.34+.085*q.persp)*q.tile.facet, w=materialSize*(.46+.10*q.persp)*q.tile.facet;
+        const depth=(1.3+q.env*2.1)*q.persp, squish=Math.max(.33,Math.abs(Math.cos(q.flip)));
+        const metal=Math.round(16+46*light+66*glint), face="rgb("+[metal,metal+7,metal+14].join(",")+")";
+        ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.angle+Math.PI/2+q.flip*.28);ctx.scale(q.persp,q.persp*squish);
+        ctx.globalAlpha=q.alpha*.97;
+        // The side-wall and chamfer give the plate visible volume instead of wireframe outlines.
+        ctx.fillStyle=target?"#230d14":"#0a1d28";ctx.beginPath();ctx.moveTo(-w,-h);ctx.lineTo(w,-h);ctx.lineTo(w+depth,h+depth);ctx.lineTo(-w+depth,h+depth);ctx.closePath();ctx.fill();
+        ctx.fillStyle=face;ctx.strokeStyle="rgba("+rgb.join(",")+",.70)";ctx.lineWidth=.62;
+        ctx.beginPath();ctx.moveTo(-w,-h*.57);ctx.lineTo(-w*.55,-h);ctx.lineTo(w*.72,-h);ctx.lineTo(w,-h*.45);ctx.lineTo(w*.84,h*.62);ctx.lineTo(w*.40,h);ctx.lineTo(-w*.76,h);ctx.lineTo(-w,h*.45);ctx.closePath();ctx.fill();ctx.stroke();
+        ctx.fillStyle="rgba(5,9,14,.42)";ctx.beginPath();ctx.moveTo(-w*.72,-h*.35);ctx.lineTo(w*.64,-h*.35);ctx.lineTo(w*.48,h*.25);ctx.lineTo(-w*.5,h*.25);ctx.closePath();ctx.fill();
+        ctx.globalAlpha=q.alpha*(.47+glint*.5);ctx.strokeStyle="rgb("+rgb.join(",")+")";ctx.lineWidth=1.1;
+        ctx.beginPath();ctx.moveTo(-w*.60,-h*.54);ctx.lineTo(w*.5,-h*.54);ctx.stroke();
+        ctx.globalAlpha=q.alpha*.20+q.alpha*glint*.50;ctx.strokeStyle="#e8f4ff";ctx.lineWidth=.82;
+        ctx.beginPath();ctx.moveTo(-w*.5,-h*.81);ctx.lineTo(w*.60,-h*.81);ctx.stroke();
+        ctx.restore();
+      }
+      // A traveling lock front catches successive sections of the final reactor.
+      if(wave>.01){
+        const sweep=(target?-1:1)*tau*(t*.9)+Math.PI/2;
+        ctx.strokeStyle="rgb("+targetColor.join(",")+")";ctx.globalAlpha=wave*.48;ctx.lineWidth=1.7;
+        ctx.beginPath();ctx.arc(cx,cy,radius*1.14,sweep,sweep+Math.PI*.53);ctx.stroke();
       }
       // Three precise energy fronts travel with the assembly, then disappear.
       if(t>.18 && t<.89){
@@ -403,7 +463,7 @@ function App() {
   };
   useEffect(() => {
     if (!modeShift) return;
-    const timerId = setTimeout(()=>setModeShift(null), 3400);
+    const timerId = setTimeout(()=>setModeShift(null), 3750);
     return () => clearTimeout(timerId);
   }, [modeShift]);
 

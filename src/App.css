@@ -379,3 +379,30 @@ summary:hover { color:var(--a) }
 @keyframes nano-ring-positive {0%{opacity:0;transform:rotate(-110deg) scale(.8);color:var(--outgoing)}19%{opacity:.45;color:var(--outgoing)}45%{opacity:.22;color:var(--incoming);transform:rotate(30deg) scale(1.14)}74%{opacity:1;transform:rotate(45deg) scale(1)}100%{opacity:0;transform:rotate(45deg) scale(1.06)}}
 @media(prefers-reduced-motion:reduce){.nano-field {display:none!important}}
 
+
+/* MK IV - a material sweep, not an overlay-only effect. */
+@property --nano-reveal { syntax:"<angle>"; inherits:false; initial-value:360deg }
+@property --nano-release { syntax:"<angle>"; inherits:false; initial-value:0deg }
+.mode-handoff.mk2,.mode-handoff.mk2:before,.handoff-sweep,.handoff-diagnostic,.handoff-engine,.engine-rings,.engine-lock,.engine-aperture,.engine-wave,.engine-side,.stage-text b { animation-duration:3.75s }
+.engine-progress i { animation-duration:3.6s }
+.engine-blade { animation-duration:2.28s; animation-delay:calc(.62s + var(--blade-delay)); opacity:.6 }
+.todo-page { transition:--a 2.65s cubic-bezier(.45,.05,.25,1),--b 2.65s cubic-bezier(.45,.05,.25,1) }
+.handoff-active .dial>svg { animation:nano-reconstruct 3.75s cubic-bezier(.22,.7,.26,1) both, material-lock 3.75s linear both; mask-image:conic-gradient(from -90deg,#000 0 var(--nano-reveal),transparent var(--nano-reveal) 360deg); }
+.jarvis.handoff-active .dial>svg { mask-image:conic-gradient(from 90deg,transparent 0 calc(360deg - var(--nano-reveal)),#000 calc(360deg - var(--nano-reveal)) 360deg); }
+.reactor-echo.echo-jarvis { animation:nano-echo-release 1.62s cubic-bezier(.32,.1,.75,.8) both, material-recall 1.62s linear both; mask-image:conic-gradient(from -90deg,transparent 0 var(--nano-release),#000 var(--nano-release) 360deg) }
+.reactor-echo.echo-ultron { animation:nano-echo-recall 1.62s cubic-bezier(.32,.1,.75,.8) both, material-recall 1.62s linear both; mask-image:conic-gradient(from 90deg,#000 0 calc(360deg - var(--nano-release)),transparent calc(360deg - var(--nano-release)) 360deg) }
+.handoff-active .dial>svg .tooth-shutter { animation-delay:calc(1.55s + var(--tooth-delay)); }
+.handoff-active .dial>svg .charge { animation-duration:3.75s }
+.engine-aperture { opacity:.46 }
+.engine-side { opacity:.55 }
+@keyframes material-lock {0%,31%{--nano-reveal:0deg}62%{--nano-reveal:230deg}85%,100%{--nano-reveal:360deg}}
+@keyframes material-recall {0%,7%{--nano-release:0deg}85%,100%{--nano-release:360deg}}
+@media(prefers-reduced-motion:reduce){.handoff-active .dial>svg{mask-image:none!important;animation:none!important}}
+
+
+@keyframes stage-two {0%,31%{opacity:0}38%,71%{opacity:1}77%,100%{opacity:0}}
+@keyframes stage-three {0%,74%{opacity:0}82%,95%{opacity:1}100%{opacity:0}}
+
+@keyframes stage-one {0%,7%{opacity:0}12%,31%{opacity:1}37%,100%{opacity:0}}
+@keyframes stage-two {0%,29%{opacity:0}36%,73%{opacity:1}80%,100%{opacity:0}}
+@keyframes stage-three {0%,73%{opacity:0}80%,96%{opacity:1}100%{opacity:0}}
