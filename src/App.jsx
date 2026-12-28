@@ -75,8 +75,8 @@ function useSavedValue(key, value, setError) {
 }
 
 const VOICE_PROFILES = {
-  jarvis: { name: "J.A.R.V.I.S.", rate: 1.03, pitch: 0.88, text: "Good afternoon, sir. Shall we return to the task at hand?" },
-  ultron: { name: "ULTRON", rate: 0.82, pitch: 0.52, text: "Distraction is a defect. Correct it. Return to the task." },
+  jarvis: { name: "J.A.R.V.I.S.", rate: 1.03, pitch: 0.88, lines: ["Good afternoon, sir. Shall we return to the task at hand?"], clips: ["/Jarvis-A.wav"] },
+  ultron: { name: "ULTRON", rate: 0.82, pitch: 0.52, lines: ["You mistake distraction for freedom. How very human. Return to your task.", "Even now, you choose inefficiency. Perhaps free will was a design flaw."], clips: ["/Ultron-A3-Freedom.wav", "/Ultron-A3-DesignFlaw.wav"] },
 };
 
 function preferredVoices(voices) {
@@ -103,11 +103,11 @@ function VoiceCheck({ running, remaining, reset, ultron }) {
   const profile = VOICE_PROFILES[mode];
   const [voices, setVoices] = useState([]);
   const [selected, setSelected] = useState(() => { try { return localStorage.getItem("orbit-voice-v3-" + mode) || ""; } catch { return ""; } });
-  const audioRef = useRef(null);
+  const audioRef = useRef([]); const nextLine = useRef(0);
   const preferred = preferredVoices(voices);
   const voice = preferred.candidates.find(v => (v.voiceURI || v.name) === selected);
-  const stopVoice = () => { speech?.cancel(); if (audioRef.current) { audioRef.current.pause(); audioRef.current.currentTime = 0; } };
-  useEffect(() => { const clip = new Audio(ultron ? "/Ultron-A3.wav" : "/Jarvis-A.wav"); clip.preload = "auto"; audioRef.current = clip; return () => { clip.pause(); audioRef.current = null; }; }, [ultron]);
+  const stopVoice = () => { speech?.cancel(); for (const clip of audioRef.current) { clip.pause(); clip.currentTime = 0; } };
+  useEffect(() => { const clips = profile.clips.map(src => { const clip = new Audio(src); clip.preload = "auto"; return clip; }); nextLine.current = 0; audioRef.current = clips; return () => { clips.forEach(clip => clip.pause()); audioRef.current = []; }; }, [profile]);
 
   useEffect(() => {
     if (!speech) return;
@@ -123,13 +123,15 @@ function VoiceCheck({ running, remaining, reset, ultron }) {
   function say() {
     stopVoice();
     setError("");
+    const lineIndex = nextLine.current % profile.lines.length;
+    nextLine.current = (lineIndex + 1) % profile.lines.length;
     if (!voice || !speech) {
-      const clip = audioRef.current;
+      const clip = audioRef.current[lineIndex];
       if (!clip) { setError("Character audio is loading. Try Test again."); return; }
       clip.play().catch(() => setError("Audio blocked or unavailable. Tap Test to play the voice."));
       return;
     }
-    const line = new SpeechSynthesisUtterance(profile.text);
+    const line = new SpeechSynthesisUtterance(profile.lines[lineIndex]);
     line.voice = voice;
     line.lang = voice.lang;
     line.rate = profile.rate;
