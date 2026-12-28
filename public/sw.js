@@ -4,7 +4,6 @@ const PREFIX = "orbit-app-";
 const CACHE = PREFIX + RELEASE;
 const STATIC = [
   "/manifest.webmanifest", "/orbit-icon.svg", "/orbit-icon-192.png", "/orbit-icon-512.png",
-  "/liquid-chrome-mercury-v1.webp",
   "/Jarvis-A.wav", "/Jarvis-Break.wav", "/Jarvis-Finish.wav", "/Jarvis-Start.wav", "/jarvis-voice-v2.wav",
   "/Ultron-A3-DesignFlaw.wav", "/Ultron-A3-Freedom.wav", "/Ultron-A3.wav",
   "/Ultron-Break.wav", "/Ultron-Finish.wav", "/Ultron-Start.wav", "/ultron-voice-v2.wav"

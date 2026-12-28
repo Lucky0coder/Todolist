@@ -564,39 +564,21 @@ summary:hover { color:var(--a) }
 @media(prefers-reduced-motion:reduce){.liquid-seams { display:none }}
 
 
-/* Liquid Phase: the real dashboard and its metallic substrate share one
-   browser-native timeline. A static, predecoded mercury texture is composited
-   rather than re-painted frame by frame. No mask or displacement filters. */
-.jarvis,.ultron {
- --fusion-time:1280ms; --fusion-ease:cubic-bezier(.32,.035,.25,1);
- --round:calc(12px - 9px*var(--flow-mode) + 16px*var(--fusion-energy));
+
+/* Persistent nanomachine core: the original dial is built from the cells. */
+.jarvis,.ultron { --fusion-time:1460ms; --fusion-ease:cubic-bezier(.35,.03,.25,1); }
+.dial > .nanite-reactor { width:100%; aspect-ratio:1; margin:0; display:block; pointer-events:none; }
+.nanite-reactor canvas { width:100%; height:100%; display:block; }
+.nanite-reactor canvas[hidden] { display:none }
+.dial .readout { z-index:1; }
+.jarvis .dial,.ultron .dial { background:radial-gradient(circle,#000 27%,color-mix(in srgb,var(--glow) 12%,transparent) 50%,transparent 70%); }
+@supports (background-clip:text) {
+ .todo-page,.mini {
+   --type-front:calc(-16% + 132%*var(--flow-mode));
+   --type-wave:linear-gradient(90deg,#ff7278 calc(var(--type-front) - 16%),var(--a) var(--type-front),#62f4ff calc(var(--type-front) + 16%));
+ }
+ .timer-heading,.target small,.today>small,.timer-config summary span,.progress-labels span:last-child,.mission-log summary span:first-child {
+   background-image:var(--type-wave); background-clip:text; color:transparent;
+ }
 }
-.liquid-surface { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; contain:paint; opacity:0; will-change:opacity; --flow-mode:0; }
-.liquid-surface-body {
- position:absolute; inset:-5%; transform-origin:50% 33%;
- transform:scale(.67,.76);
- will-change:transform;
-}
-.alloy-texture { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; pointer-events:none; user-select:none; will-change:opacity; }
-/* The actual controls deform using native transform keyframes bound to the master timeline. */
-.todo-page :is(.timer-section,.queue,.mission-log,.rest,.orbit-tools) { border-radius:calc(var(--round) + 18px*var(--fusion-energy)); }
-.todo-page :is(.station,.today) { background-color:color-mix(in srgb,#000 calc(33%*var(--fusion-energy)),transparent); border-radius:calc(var(--round) + 12px*var(--fusion-energy)); }
-.todo-page :is(.top-row,.timer-config,.queue,.mission-log,.orbit-tools) { border-color:color-mix(in srgb,var(--a) calc(24% + 38%*var(--fusion-energy)),transparent); }
-.todo-page :is(button,input,select),.mini :is(button,input,select) { border-radius:var(--round); }
-.todo-page :is(.timer-button,.add-button),.mini .timer-button { background:linear-gradient(calc(110deg + 95deg*var(--flow-mode)),var(--a) 0%,color-mix(in srgb,var(--a),white calc(34%*var(--fusion-energy))) calc(36% + 15%*var(--flow-mode)),var(--b) 66%,var(--a) 100%); }
-.modes { position:relative; isolation:isolate; overflow:hidden }
-.modes:before {
- content:""; position:absolute; z-index:-1; inset-block:3px; left:3px;
- width:calc((100% - 10px) / 2); border-radius:calc(var(--round) + 10px*var(--fusion-energy)); border:1px solid var(--a);
- background:color-mix(in srgb,var(--glow) calc(17% + 15%*var(--fusion-energy)),transparent);
- transform:translateX(calc(var(--flow-mode)*(100% + 4px))) scaleX(calc(1 + .11*var(--fusion-energy)));
-}
-.modes button:is([aria-pressed=true],[aria-pressed=false]) { background:transparent; border-color:transparent; box-shadow:none }
-.liquid-seams { transform:rotate(calc(32deg*var(--fusion-energy))) scale(calc(1 + .068*var(--fusion-energy))); opacity:calc(var(--fusion-energy)*.97); }
-.dial > .flow-reactor { transform:perspective(760px) rotateY(calc(14deg*var(--fusion-energy))) rotateX(calc(-7deg*var(--fusion-energy))) scaleX(calc(1 + .048*var(--fusion-energy))) scaleY(calc(1 - .024*var(--fusion-energy))) }
-.material-charge.charge { opacity:calc(1 - .78*var(--fusion-energy)); }
-.liquid-core-band { opacity:calc(.97*var(--fusion-energy)); transform-origin:160px 160px; transform:rotate(calc(45deg*var(--fusion-energy))) scaleX(calc(1 + .018*var(--fusion-energy))) scaleY(calc(1 - .025*var(--fusion-energy))); }
-@media(prefers-reduced-motion:reduce) {
- .liquid-surface,.liquid-core-band { display:none!important }
- .todo-page :is(.top-row h1,.top-row .modes,.top-row .pulse-toggle,.top-row .command-toggle,.station,.today,.mission-log,.queue,.orbit-tools,.rest),.dial > .flow-reactor { transform:none!important }
-}
+@media(prefers-reduced-motion:reduce){.timer-heading,.target small,.today>small,.timer-config summary span,.progress-labels span:last-child,.mission-log summary span:first-child { background:none; color:var(--a); }}

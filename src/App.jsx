@@ -6,8 +6,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import "./App.css";
 import "./bg.css";
 import CommandPalette from "./CommandPalette";
-import FlowReactor from "./FlowReactor";
-import LiquidSurface from "./LiquidSurface";
+import NaniteReactor from "./NaniteReactor";
 import InstallPrompt from "./InstallPrompt";
 import OrbitBackup from "./OrbitBackup";
 
@@ -592,7 +591,7 @@ function App() {
 
   const dial = (
 <div className="dial">
-          <FlowReactor fraction={remaining / durations[phase]} />
+          <NaniteReactor ultron={ultron} fraction={remaining / durations[phase]} />
 
           <div className="readout">
           <div key={phase + isRunning + paused} className="timer-heading" role="status">
@@ -609,7 +608,6 @@ function App() {
     <main
       className={`todo-page ${ultron ? "ultron" : "jarvis"}${focusView ? " focus-view" : ""}`}
     >
-      <LiquidSurface/>
       <section className="todo-card">
 
         {/* HEADER */}
