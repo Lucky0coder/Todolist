@@ -75,7 +75,7 @@ function useSavedValue(key, value, setError) {
 }
 
 const VOICE_PROFILES = {
-  jarvis: { name: "J.A.R.V.I.S.", rate: 1.03, pitch: 0.88, text: "Pardon the interruption, sir. Shall we return to the task at hand?" },
+  jarvis: { name: "J.A.R.V.I.S.", rate: 1.03, pitch: 0.88, text: "Good afternoon, sir. Shall we return to the task at hand?" },
   ultron: { name: "ULTRON", rate: 0.82, pitch: 0.52, text: "Distraction is a defect. Correct it. Return to the task." },
 };
 
@@ -102,12 +102,12 @@ function VoiceCheck({ running, remaining, reset, ultron }) {
   const mode = ultron ? "ultron" : "jarvis";
   const profile = VOICE_PROFILES[mode];
   const [voices, setVoices] = useState([]);
-  const [selected, setSelected] = useState(() => { try { return localStorage.getItem("orbit-voice-v2-" + mode) || ""; } catch { return ""; } });
+  const [selected, setSelected] = useState(() => { try { return localStorage.getItem("orbit-voice-v3-" + mode) || ""; } catch { return ""; } });
   const audioRef = useRef(null);
   const preferred = preferredVoices(voices);
   const voice = preferred.candidates.find(v => (v.voiceURI || v.name) === selected);
   const stopVoice = () => { speech?.cancel(); if (audioRef.current) { audioRef.current.pause(); audioRef.current.currentTime = 0; } };
-  useEffect(() => { const clip = new Audio(ultron ? "/ultron-voice-v2.wav" : "/jarvis-voice-v2.wav"); clip.preload = "auto"; audioRef.current = clip; return () => { clip.pause(); audioRef.current = null; }; }, [ultron]);
+  useEffect(() => { const clip = new Audio(ultron ? "/Ultron-A3.wav" : "/Jarvis-A.wav"); clip.preload = "auto"; audioRef.current = clip; return () => { clip.pause(); audioRef.current = null; }; }, [ultron]);
 
   useEffect(() => {
     if (!speech) return;
@@ -164,11 +164,11 @@ function VoiceCheck({ running, remaining, reset, ultron }) {
         <p>One timed cue at 10 focus minutes. If enabled later, it needs 10 more minutes. No activity monitoring. Keep this tab open.</p>
         <>
           <label className="voice-label" htmlFor={"voice-" + mode}>{profile.name} voice</label>
-          <select className="voice-select" id={"voice-" + mode} value={voice ? selected : ""} onChange={e => { const value = e.target.value; stopVoice(); setSelected(value); try { localStorage.setItem("orbit-voice-v2-" + mode, value); } catch {} }}>
-            <option value="">Dedicated male voice (recommended)</option>
+          <select className="voice-select" id={"voice-" + mode} value={voice ? selected : ""} onChange={e => { const value = e.target.value; stopVoice(); setSelected(value); try { localStorage.setItem("orbit-voice-v3-" + mode, value); } catch {} }}>
+            <option value="">Cinematic male voice (recommended)</option>
             {preferred.candidates.filter(v => v.voiceURI || v.name).map(v => <option key={v.voiceURI || v.name} value={v.voiceURI || v.name}>{v.name} ({v.lang})</option>)}
           </select>
-          <p className="voice-profile">{ultron ? "Low, slow, cold and commanding." : "Composed, measured and articulate."} The dedicated recording sounds the same on every device. Optional device voices may vary.</p>
+          <p className="voice-profile">{ultron ? "Low, slow, cold and commanding." : "Composed, measured and articulate."} Your selected neural voice sounds the same on every device. Optional device voices may vary.</p>
           <button aria-pressed={enabled} onClick={() => { if (!enabled && remaining < 15 * 60000) setDue(Math.max(0,remaining - 600000)); setEnabled(!enabled); }}>{enabled ? "Disable" : "Enable"}</button>
           <button onClick={say}>Test</button>
           <button onClick={dismiss}>Mute now</button>
