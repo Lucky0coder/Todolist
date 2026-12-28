@@ -1,9 +1,10 @@
 import { createPortal } from "react-dom";
 
-import { useState, useEffect, useRef, useId, useMemo } from "react";
+import { useState, useEffect, useRef, useId, useMemo, useCallback } from "react";
 import "./App.css";
 import "./bg.css";
 import CommandPalette from "./CommandPalette";
+import CinematicHandoff from "./CinematicHandoff";
 import InstallPrompt from "./InstallPrompt";
 import OrbitBackup from "./OrbitBackup";
 
@@ -223,46 +224,6 @@ function NanoSwarm({ target }) {
   return <canvas className="nano-field" ref={canvas} aria-hidden="true"/>;
 }
 
-function ModeHandoff({ shift }) {
-  const takeover = shift.target;
-  const stages = takeover ? ["NANITES RELEASED", "SWARM RECONFIGURATION", "ULTRON ONLINE"] : ["RECALLING NANITES", "REBUILDING CORE", "J.A.R.V.I.S. ONLINE"];
-  const direction = takeover ? "to-ultron" : "to-jarvis";
-  return <div className={"mode-handoff mk2 "+direction} style={{"--handoff-x":shift.x+"px","--handoff-y":shift.y+"px","--handoff-size":shift.size+"px"}} aria-hidden="true">
-    <div className="handoff-sweep"/>
-    <div className="handoff-diagnostic"><i/><i/><i/><i/></div>
-    <div className="handoff-engine">
-      <NanoSwarm target={takeover}/>
-      <svg viewBox="0 0 400 400" fill="none" stroke="currentColor">
-        <g className="engine-rings">
-          <circle cx="200" cy="200" r="186" strokeWidth="1" strokeDasharray="2 5"/>
-          <circle cx="200" cy="200" r="175" strokeWidth="2" strokeDasharray="65 35" pathLength="600"/>
-          <circle cx="200" cy="200" r="151" strokeWidth="1" strokeDasharray="3 6"/>
-          <circle cx="200" cy="200" r="143" strokeWidth="4" pathLength="240" strokeDasharray="28 12"/>
-        </g>
-        <g className="engine-blades">
-          {Array.from({length:12},(_,i)=><g key={i} transform={"rotate("+i*30+" 200 200)"}><g className="engine-blade" style={{"--blade-delay":(i%6)*30+"ms"}}>
-            <path d="M355 174L385 181V219L355 226L342 213V187Z" fill="currentColor" fillOpacity=".14" strokeWidth="1.2"/>
-            <path d="M364 188H378M364 212H378M347 191V209" strokeWidth="2"/>
-            <path d="M345 200H325M326 191L317 200L326 209" opacity=".8" strokeWidth="1.2"/>
-            <path d="M303 196L310 200L303 204" fill="currentColor"/>
-          </g></g>)}
-        </g>
-        <g className="engine-lock">
-          {Array.from({length:6},(_,i)=><g key={i} transform={"rotate("+i*60+" 200 200)"}><path d="M200 23L213 39H187Z" fill="currentColor"/><path d="M192 54H208M192 61H208" strokeWidth="2"/></g>)}
-        </g>
-        <g className="engine-aperture" strokeWidth="1.5">
-          <path d={takeover?"M200 85L300 142V258L200 315L100 258V142Z":"M200 91L294 146V254L200 309L106 254V146Z"}/>
-          <path d="M200 106L293 254H107Z" opacity=".7"/>
-          <circle cx="200" cy="200" r="111" strokeDasharray="5 9"/>
-        </g>
-        <circle className="engine-wave" cx="200" cy="200" r="173" strokeWidth="2"/>
-      </svg>
-      <div className="engine-side engine-left"><span>CORE LINK</span><b>{takeover?"REVOKED":"VERIFIED"}</b><i/><i/><i/></div>
-      <div className="engine-side engine-right"><span>PROTOCOL</span><b>{takeover?"OVERRIDE":"RESTORE"}</b><i/><i/><i/></div>
-      <div className="engine-status"><span>{takeover?"J.A.R.V.I.S. / ULTRON":"ULTRON / J.A.R.V.I.S."}</span><div className="stage-text">{stages.map((stage,i)=><b key={i}>{stage}</b>)}</div><div className="engine-progress"><i/></div></div>
-    </div>
-  </div>
-}
 
 function sector(fraction) {
   const angle = Math.min(fraction, .999999) * Math.PI * 2;
@@ -425,6 +386,8 @@ function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [focusView, setFocusView] = useState(false);
   const [modeShift, setModeShift] = useState(null);
+  const lastShift = useRef(null);
+  const closeHandoff = useCallback(() => setModeShift(null), []);
   const [voiceEvent, setVoiceEvent] = useState(null);
   const [tasks, setTasks] = useState(() => read("my-todo-tasks", []));
   const [filter, setFilter] = useState("All");
@@ -489,13 +452,14 @@ function App() {
     if (target === ultron) return;
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const rect = document.querySelector(".timer-section .dial")?.getBoundingClientRect();
-      setModeShift({ id:performance.now(), target, x:rect ? rect.left+rect.width/2 : innerWidth/2, y:rect ? rect.top+rect.height/2 : innerHeight/2, size:rect ? rect.width : Math.min(innerWidth,innerHeight)*.6 });
+      const nextShift={ id:performance.now(), target, x:rect ? rect.left+rect.width/2 : innerWidth/2, y:rect ? rect.top+rect.height/2 : innerHeight/2, size:rect ? rect.width : Math.min(innerWidth,innerHeight)*.6 };
+      lastShift.current=nextShift;setModeShift(nextShift);
     }
     setUltron(target);
   };
   useEffect(() => {
     if (!modeShift) return;
-    const timerId = setTimeout(()=>setModeShift(null), 2700);
+    const timerId = setTimeout(()=>setModeShift(null), 12500);
     return () => clearTimeout(timerId);
   }, [modeShift]);
 
@@ -808,7 +772,7 @@ function App() {
   const dial = (
 <div className="dial">
           <Reactor key={String(ultron)} ultron={ultron} fraction={remaining / durations[phase]} />
-          {modeShift && <div key={modeShift.id} className={"reactor-echo "+(modeShift.target?"echo-jarvis":"echo-ultron")}><Reactor ultron={!modeShift.target} fraction={remaining / durations[phase]} /></div>}
+
           <div className="readout">
           <div key={phase + isRunning + paused} className="timer-heading" role="status">
             {phase} · {isRunning ? "Running" : paused ? "Paused" : "Ready"}
@@ -822,7 +786,7 @@ function App() {
 
   return (
     <main
-      className={`todo-page ${ultron ? "ultron" : "jarvis"}${focusView ? " focus-view" : ""}${modeShift ? " handoff-active" : ""}`}
+      className={`todo-page ${ultron ? "ultron" : "jarvis"}${focusView ? " focus-view" : ""}${modeShift ? " cinematic-active" : ""}`}
     >
       <section className="todo-card">
 
@@ -1095,7 +1059,8 @@ function App() {
         <footer className="orbit-tools"><InstallPrompt/><OrbitBackup tasks={tasks} focus={focus} ultron={ultron} onRestore={restoreData}/></footer>
       </section>
       {paletteOpen && <CommandPalette commands={commandActions} onClose={()=>setPaletteOpen(false)} onAdd={addQuickTask}/>}
-      {modeShift && <ModeHandoff key={modeShift.id} shift={modeShift} />}
+      {lastShift.current && <CinematicHandoff shift={modeShift || lastShift.current} active={!!modeShift} clock={clock} running={isRunning} onSkip={closeHandoff}
+        fallback={modeShift ? <div className="cinema-fallback" key={modeShift.id}><div className="cinema-fallback-reactor"><Reactor ultron={modeShift.target} fraction={remaining/durations[phase]}/></div><NanoSwarm target={modeShift.target}/></div> : null}/>}
       {mini && !mini.closed && createPortal(
         <section className={ultron ? "mini ultron" : "mini jarvis"} data-running={isRunning}>
           {modes}
