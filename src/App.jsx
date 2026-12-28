@@ -1,8 +1,11 @@
 import { createPortal } from "react-dom";
 
-import { useState, useEffect, useRef, useId } from "react";
+import { useState, useEffect, useRef, useId, useMemo } from "react";
 import "./App.css";
 import "./bg.css";
+import CommandPalette from "./CommandPalette";
+import InstallPrompt from "./InstallPrompt";
+import OrbitBackup from "./OrbitBackup";
 
 const defaultDurations = { Focus: 1500000, Break: 300000 };
 const durationValue = (value, fallback, max) => Number.isInteger(value / 60000) && value >= 60000 && value <= max * 60000 ? value : fallback;
@@ -104,7 +107,7 @@ function NanoSwarm({ target }) {
       return {row,slot,a,from,to,phase:(slot/slots + row*.042)%1,tilt:(rand()-.5)*.9,facet:.65+rand()*.45};
     });
     const materialSize=radius*2*Math.PI/slots*.85;
-    const duration=3600;let start=null,frame=0, stopped=false;
+    const duration=2600;let start=null,frame=0, stopped=false;
     const ttLight=(t,target)=>-Math.PI/2+(target?-1:1)*t*tau*1.6;
     const paint=(stamp)=>{
       if(stopped)return;
@@ -419,6 +422,7 @@ function VoiceCheck({ running, remaining, reset, ultron, focusDuration, event })
 function App() {
   const [taskText, setTaskText] = useState("");
   const [taskDue, setTaskDue] = useState("");
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [focusView, setFocusView] = useState(false);
   const [modeShift, setModeShift] = useState(null);
   const [voiceEvent, setVoiceEvent] = useState(null);
@@ -443,12 +447,40 @@ function App() {
   const locked = phase === "Focus" && (isRunning || paused);
   const active = tasks.find(t => t.id === (locked ? taskId : selected));
   const daily = sessions.filter(s => dayKey(s.end) === dayKey(now));
+  const todayMinutes = daily.reduce((sum,session)=>sum+sessionMinutes(session),0);
+  const goal = Number.isInteger(focus.goalMinutes) && focus.goalMinutes>=5 && focus.goalMinutes<=720 ? focus.goalMinutes : 60;
+  const dayTotals = useMemo(()=>{const totals=new Map();sessions.forEach(s=>{const key=dayKey(s.end);totals.set(key,(totals.get(key)||0)+sessionMinutes(s))});return totals},[sessions]);
+  const streakDay = new Date(now);
+  if (todayMinutes<goal) streakDay.setDate(streakDay.getDate()-1);
+  let streak=0;
+  while(streak<=dayTotals.size && (dayTotals.get(dayKey(streakDay))||0)>=goal){streak++;streakDay.setDate(streakDay.getDate()-1)}
+  const recordedMinutes = useMemo(()=>sessions.reduce((sum,session)=>sum+sessionMinutes(session),0),[sessions]);
+  const achievements = [
+    {label:"First mission",earned:sessions.length>=1},
+    {label:"One hour",earned:recordedMinutes>=60},
+    {label:"Five sessions",earned:sessions.length>=5},
+    {label:"3-day streak",earned:streak>=3},
+  ];
+  const saveGoal = e => {
+    e.preventDefault();
+    const value=Number(new FormData(e.currentTarget).get("goal"));
+    if(!Number.isInteger(value)||value<5||value>720)return;
+    setFocus(f=>({...f,goalMinutes:value}));
+  };
+  useEffect(()=>{
+    const shortcut=e=>{
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){
+        e.preventDefault();setPaletteOpen(v=>!v)
+      }
+    };
+    window.addEventListener("keydown",shortcut);
+    return ()=>window.removeEventListener("keydown",shortcut);
+  },[]);
   const todayKey = localDate(now);
   const dueSoon = tasks.filter(t => !t.completed && validDate(t.dueDate) && t.dueDate <= todayKey);
   const week = Array.from({length:7}, (_,i) => {
     const d = new Date(now); d.setDate(d.getDate() - 6 + i);
-    const items = sessions.filter(session => dayKey(session.end) === dayKey(d));
-    return { label: d.toLocaleDateString(undefined,{weekday:"short"}), date: localDate(d), minutes: items.reduce((sum,session)=>sum+sessionMinutes(session),0) };
+    return { label: d.toLocaleDateString(undefined,{weekday:"short"}), date: localDate(d), minutes: dayTotals.get(dayKey(d)) || 0 };
   });
   const peakMinutes = Math.max(1,...week.map(d=>d.minutes));
   const recentSessions = [...sessions].sort((a,b)=>b.end-a.end).slice(0,8);
@@ -463,7 +495,7 @@ function App() {
   };
   useEffect(() => {
     if (!modeShift) return;
-    const timerId = setTimeout(()=>setModeShift(null), 3750);
+    const timerId = setTimeout(()=>setModeShift(null), 2700);
     return () => clearTimeout(timerId);
   }, [modeShift]);
 
@@ -551,22 +583,18 @@ function App() {
   };
 
   // Add main task
+  const addQuickTask = (name, due="") => {
+    const text=String(name||"").trim().slice(0,2000);
+    if(!text)return;
+    setTasks(items=>{
+      let id=Date.now();
+      while(items.some(t=>t.id===id))id++;
+      return [...items,{id,text,completed:false,subtasks:[],...(validDate(due)?{dueDate:due}:{})}];
+    });
+  };
   const addTask = () => {
-    const text = taskText.trim();
-
-    if (!text) return;
-
-    setTasks([
-      ...tasks,
-      {
-        id: Date.now(),
-        text,
-        completed: false,
-        subtasks: [],
-        ...(validDate(taskDue) ? {dueDate:taskDue} : {}),
-      },
-    ]);
-
+    if(!taskText.trim())return;
+    addQuickTask(taskText,taskDue);
     setTaskText("");
     setTaskDue("");
   };
@@ -713,6 +741,32 @@ function App() {
     else updateTimer({ ...timer, left: rest, deadline: null });
   };
   const resetTimer = () => updateTimer({ ...initial, left:durations.Focus });
+  const restoreData = restored => {
+    if(!restored || !Array.isArray(restored.tasks) || !restored.focus) return;
+    setTasks(restored.tasks);
+    setFocus(f=>{
+      // Import is a local merge, and cannot interrupt this browser's active countdown.
+      if(f.timer.deadline!==null || f.timer.left<getDurations(f.durations)[f.timer.phase])return {...restored.focus,timer:f.timer,selected:f.selected,durations:f.durations};
+      return restored.focus;
+    });
+    if(typeof restored.ultron==="boolean")setUltron(restored.ultron);
+    setNow(Date.now());
+  };
+  const openLog = () => {
+    if(focusView)toggleFocusView();
+    setTimeout(()=>{const log=document.querySelector(".mission-log");if(log){log.open=true;log.scrollIntoView({block:"nearest",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})}},60);
+  };
+  const commandActions = [
+    {id:"timer",label:isRunning?"Pause timer":paused?"Resume timer":"Start focus timer",subtitle:"Focus controls",keywords:"start pause resume countdown",run:isRunning?pauseTimer:startTimer},
+    {id:"reset",label:"Reset focus timer",subtitle:"Return to full focus duration",run:resetTimer},
+    {id:"jarvis",label:"Switch to J.A.R.V.I.S.",subtitle:"Cyan interface",keywords:"jarvis blue mode",run:()=>switchMode(false)},
+    {id:"ultron",label:"Switch to Ultron",subtitle:"Crimson interface",keywords:"red mode",run:()=>switchMode(true)},
+    {id:"focus",label:focusView?"Exit focus view":"Open focus view",subtitle:"Distraction-free display",keywords:"fullscreen",run:toggleFocusView},
+    {id:"float",label:mini?"Close floating timer":"Open floating timer",subtitle:"Timer window",keywords:"popup mini",run:openMini},
+    {id:"log",label:"Open mission log and objectives",subtitle:"History and daily streak",keywords:"goal analytics",run:openLog},
+    {id:"today",label:"Show today's missions",subtitle:"Due and overdue tasks",keywords:"today schedule",run:()=>{setFilter("Today"); if(focusView)toggleFocusView()}},
+    {id:"all",label:"Show all tasks",subtitle:"Mission queue",run:()=>{setFilter("All"); if(focusView)toggleFocusView()}}
+  ];
 
   // Display timer
   const formatTime = (time) => {
@@ -781,6 +835,7 @@ function App() {
             ORBIT
           </h1>
           <p className="today-date">{today}</p>
+          <button type="button" className="command-toggle" aria-label="Open command palette" onClick={()=>setPaletteOpen(true)}><span>Commands</span><kbd>Ctrl K</kbd></button>
           <VoiceCheck key={ultron ? "ultron" : "jarvis"} ultron={ultron} running={isRunning && phase === "Focus" && remaining > 0} remaining={remaining} reset={!locked} focusDuration={durations.Focus} event={voiceEvent} />
           {modes}
         </header>
@@ -837,7 +892,17 @@ function App() {
           </div>
         </section>
         <details className="mission-log">
-          <summary><span>Mission log</span><small>{week.reduce((s,d)=>s+d.minutes,0)} min this week</small></summary>
+          <summary><span>Mission log &amp; objectives</span><small>{week.reduce((s,d)=>s+d.minutes,0)} min this week</small></summary>
+          <div className="mission-objectives">
+            <div className="objective-main">
+              <div className="objective-heading"><h3>Daily objective</h3><b>{todayMinutes}/{goal} min</b></div>
+              <div className="objective-track" role="progressbar" aria-label="Daily focus target" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(goal,todayMinutes)}><i style={{width:Math.min(100,todayMinutes/goal*100)+"%"}}/></div>
+              <p>{todayMinutes>=goal?"Objective achieved.":(goal-todayMinutes)+" more minutes to reach your goal."} <span>{streak} day{streak===1?"":"s"} streak</span></p>
+            </div>
+            <form key={goal} className="goal-form" onSubmit={saveGoal}><label>Target (min)<input type="number" name="goal" min="5" max="720" step="1" required defaultValue={goal} aria-label="Daily focus goal in minutes"/></label><button type="submit">Set goal</button></form>
+            <div className="achievement-list" aria-label="Milestones">{achievements.map(a=><span key={a.label} data-earned={a.earned}>{a.earned?"✓":"○"} {a.label}</span>)}</div>
+            <p className="goal-note">Streaks reflect saved sessions at your current daily target.</p>
+          </div>
           <div className="mission-grid">
             <section aria-label="Weekly focus minutes">
               <h3>Last 7 days</h3>
@@ -1027,7 +1092,9 @@ function App() {
 
         </section>
         </div>
+        <footer className="orbit-tools"><InstallPrompt/><OrbitBackup tasks={tasks} focus={focus} ultron={ultron} onRestore={restoreData}/></footer>
       </section>
+      {paletteOpen && <CommandPalette commands={commandActions} onClose={()=>setPaletteOpen(false)} onAdd={addQuickTask}/>}
       {modeShift && <ModeHandoff key={modeShift.id} shift={modeShift} />}
       {mini && !mini.closed && createPortal(
         <section className={ultron ? "mini ultron" : "mini jarvis"} data-running={isRunning}>

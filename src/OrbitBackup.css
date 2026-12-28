@@ -1,0 +1,57 @@
+.orbit-backup {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  min-width: 0;
+}
+.orbit-backup > summary {
+  color: var(--dim);
+  font: 600 12px/1.45 Consolas, monospace;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  padding: 6px 0;
+}
+.orbit-backup-panel {
+  margin-top: 6px;
+  max-width: 640px;
+  font-size: 13px;
+}
+.orbit-backup-panel > p,
+.orbit-backup-preview p {
+  color: var(--dim);
+  margin: 6px 0 12px;
+  overflow-wrap: anywhere;
+}
+.orbit-backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.orbit-backup-actions button {
+  min-height: 38px;
+  font-size: 13px;
+  padding: 8px 13px;
+}
+.orbit-backup-file { display: none; }
+.orbit-backup-preview {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: var(--round);
+}
+.orbit-backup-preview b { overflow-wrap: anywhere; }
+.orbit-backup-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--dim);
+  margin: 12px 0;
+}
+.orbit-backup-option input { margin-top: 1px; }
+.orbit-backup-merge {
+  border-color: var(--a);
+  color: var(--a);
+}
+.orbit-backup-panel .orbit-backup-result { color: var(--a); margin-top: 12px; }
+.orbit-backup-panel .orbit-backup-error { color: #ff8c99; margin-top: 12px; }
+
