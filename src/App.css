@@ -34,10 +34,7 @@
   --accent: #a394ff;
   --accent-hover: #b6aaff;
 
-  background:
-    radial-gradient(ellipse at 15% 15%, rgba(111, 85, 255, 0.17), transparent 40%),
-    radial-gradient(ellipse at 85% 85%, rgba(65, 135, 255, 0.12), transparent 40%),
-    #10111b;
+  background: #000;
 }
 
 /* ===== LIGHT THEME ===== */
@@ -51,10 +48,7 @@
   --accent: #6658db;
   --accent-hover: #5145c0;
 
-  background:
-    radial-gradient(ellipse at 10% 10%, rgba(162, 145, 255, 0.25), transparent 40%),
-    radial-gradient(ellipse at 90% 90%, rgba(122, 184, 255, 0.2), transparent 40%),
-    #f3f3fa;
+  background: #000;
 }
 
 /* ===== CARD ===== */
@@ -547,25 +541,34 @@
   background: rgba(15, 15, 35, 0.25);
 }
 
-.timer-heading {
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 1px;
-}
 
-.timer-phase {
-  margin: 12px 0 5px;
-  opacity: 0.75;
+.timer-heading {
+  font-weight: 650;
+  letter-spacing: .04em;
 }
 
 .timer-display {
-  font-size: 52px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  margin: 10px 0 18px;
+  font: 700 clamp(2.6rem, 10vw, 4rem)/1.15 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  margin: 8px 0 14px;
+}
+
+.timer-track {
+  height: 6px;
+  max-width: 260px;
+  margin: 0 auto 20px;
+  background: var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.timer-track div {
+  height: 100%;
+  background: var(--accent);
 }
 
 .timer-controls {
+  flex-wrap: wrap;
   display: flex;
   justify-content: center;
   gap: 12px;
@@ -573,23 +576,19 @@
 
 .timer-button,
 .timer-reset {
-  padding: 10px 20px;
+  padding: 10px 14px;
+  min-height: 44px;
+  min-width: 96px;
   border-radius: 12px;
   border: 1px solid var(--line);
   cursor: pointer;
   font: inherit;
-  transition: 0.25s;
-}
-.timer-button {
-  padding: 10px 20px;
-  border-radius: 12px;
-  border: none;
-  cursor: pointer;
-  font: inherit;
   font-weight: 600;
-  background: #6c63ff;
+}
+
+.timer-button {
+  background: #594aca;
   color: white;
-  transition: 0.25s;
 }
 
 .timer-reset {
@@ -604,7 +603,7 @@
 
 .timer-note {
   font-size: 12px;
-  opacity: 0.65;
+  opacity: 0.85;
   margin-top: 16px;
 }
 

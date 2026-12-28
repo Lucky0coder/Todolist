@@ -25,59 +25,6 @@ body {
   min-height: 100vh;
 }
 
-/* IMAGE LAYER */
-.todo-page::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-
-  background-image: var(--wallpaper);
-  background-size: 200% 100%;
-  background-position: left center;
-  background-repeat: no-repeat;
-
-  transition:
-    background-position 0.8s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.8s ease;
-}
-
-/* DARK IMAGE - RIGHT HALF */
-.todo-page.dark::before {
-  background-position: right center;
-  filter: brightness(0.75) saturate(1.15);
-}
-
-/* STARS + NIGHT OVERLAY */
-.todo-page::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-
-  background:
-    radial-gradient(2px 2px at 12% 18%, white 99%, transparent),
-    radial-gradient(1.5px 1.5px at 28% 32%, #d9ccff 99%, transparent),
-    radial-gradient(2px 2px at 44% 12%, white 99%, transparent),
-    radial-gradient(1.5px 1.5px at 63% 22%, #d9ccff 99%, transparent),
-    radial-gradient(2px 2px at 81% 37%, white 99%, transparent),
-    radial-gradient(1.5px 1.5px at 91% 16%, white 99%, transparent),
-    radial-gradient(2px 2px at 72% 8%, #d9ccff 99%, transparent),
-    radial-gradient(1.5px 1.5px at 35% 8%, white 99%, transparent),
-    linear-gradient(rgba(10, 12, 40, 0.35), rgba(15, 10, 45, 0.45));
-
-  opacity: 0;
-  transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* NIGHT OVERLAY */
-.todo-page.dark::after {
-  opacity: 1;
-}
-
-/* KEEP THE DASHBOARD ABOVE THE IMAGE */
 .todo-card {
   position: relative;
   z-index: 1;

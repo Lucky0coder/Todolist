@@ -2,7 +2,8 @@
 import { useState, useEffect } from "react";
 import "./App.css";
 import "./bg.css";
-import mountain from "./Image/Screenshot 2026-11-30 180901.png";
+
+const durations = { Focus: 1500000, Break: 300000 };
 
 function App() {
   const [taskText, setTaskText] = useState("");
@@ -16,8 +17,10 @@ function App() {
 
   // Focus timer
   const [phase, setPhase] = useState("Focus");
-  const [seconds, setSeconds] = useState(25 * 60);
-  const [isRunning, setIsRunning] = useState(false);
+  const [remaining, setRemaining] = useState(durations.Focus);
+  const [deadline, setDeadline] = useState(null);
+  const isRunning = deadline !== null;
+  const paused = !isRunning && remaining < durations[phase];
 
   // Add main task
   const addTask = () => {
@@ -135,41 +138,36 @@ function App() {
     day: "numeric",
   });
 
-  // Timer countdown
+  // Recalculate from the deadline even when background tabs delay callbacks.
   useEffect(() => {
-    if (!isRunning) return;
+    if (deadline === null) return;
+    const tick = () => setRemaining(Math.max(0, deadline - Date.now()));
+    const interval = setInterval(tick, 250);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [deadline]);
 
-    const timer = setInterval(() => {
-      setSeconds((prev) => prev - 1);
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [isRunning]);
-
-  // Switch between focus and break
   useEffect(() => {
-    if (seconds === 0) {
-      setIsRunning(false);
+    if (remaining !== 0) return;
+    const next = phase === "Focus" ? "Break" : "Focus";
+    setDeadline(null);
+    setPhase(next);
+    setRemaining(durations[next]);
+  }, [remaining, phase]);
 
-      if (phase === "Focus") {
-        setPhase("Break");
-        setSeconds(5 * 60);
-      } else {
-        setPhase("Focus");
-        setSeconds(25 * 60);
-      }
-    }
-  }, [seconds, phase]);
-
-  // Timer controls
-  const startTimer = () => setIsRunning(true);
-
-  const pauseTimer = () => setIsRunning(false);
+  const startTimer = () => setDeadline(Date.now() + remaining);
+  const pauseTimer = () => {
+    setRemaining(Math.max(0, deadline - Date.now()));
+    setDeadline(null);
+  };
 
   const resetTimer = () => {
-    setIsRunning(false);
+    setDeadline(null);
     setPhase("Focus");
-    setSeconds(25 * 60);
+    setRemaining(durations.Focus);
   };
 
   // Display timer
@@ -185,7 +183,6 @@ function App() {
   return (
     <main
       className={`todo-page ${dark ? "dark" : "light"}`}
-      style={{ "--wallpaper": `url(${mountain})` }}
     >
       <section className="todo-card">
 
@@ -253,33 +250,19 @@ function App() {
 
         {/* FOCUS TIMER */}
         <section className="timer-section">
-          <div className="timer-heading">
-            ✦ Focus Session
+          <div className="timer-heading" role="status">
+            {phase} · {isRunning ? "Running" : paused ? "Paused" : "Ready"}
           </div>
-
-          <p className="timer-phase">{phase} Time</p>
-
-          <div className="timer-display">
-            {formatTime(seconds)}
+          <div className="timer-display" role="timer" aria-label="Time remaining">
+            {formatTime(Math.ceil(remaining / 1000))}
           </div>
-
+          <div className="timer-track" aria-hidden="true">
+            <div style={{ width: (100 * remaining / durations[phase]) + "%" }} />
+          </div>
           <div className="timer-controls">
-            {!isRunning ? (
-              <button
-                className="timer-button"
-                onClick={startTimer}
-              >
-                ▶ Start
-              </button>
-            ) : (
-              <button
-                className="timer-button"
-                onClick={pauseTimer}
-              >
-                ❚❚ Pause
-              </button>
-            )}
-
+            <button className="timer-button" onClick={isRunning ? pauseTimer : startTimer}>
+              {isRunning ? "Pause" : paused ? "Resume" : "Start"}
+            </button>
             <button
               className="timer-reset"
               onClick={resetTimer}
@@ -444,5 +427,7 @@ function App() {
     </main>
   );
 }
+
+
 
 export default App;
