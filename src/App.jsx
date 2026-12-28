@@ -2,11 +2,12 @@ import PulseDialog from "./PulseDialog";
 import { GoalPicker, ThoughtPad, Rest, MissionHistory } from "./Missions";
 import { createPortal } from "react-dom";
 
-import { useState, useEffect, useRef, useId, useMemo, useCallback } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import "./App.css";
 import "./bg.css";
 import CommandPalette from "./CommandPalette";
-import CinematicHandoff from "./CinematicHandoff";
+import FlowReactor from "./FlowReactor";
+import NanoSweep from "./NanoSweep";
 import InstallPrompt from "./InstallPrompt";
 import OrbitBackup from "./OrbitBackup";
 
@@ -26,211 +27,6 @@ function read(key, fallback) {
 
 const dayKey = time => new Date(time).toDateString();
 const initial = { phase: "Focus", left: defaultDurations.Focus, deadline: null, taskId: null };
-
-function Reactor({ fraction, ultron }) {
-  const clipId = useId();
-  const teeth = ultron ? 6 : 12;
-  const segments = ultron ? "11 1" : "3.4 .6";
-  return <svg viewBox="-15 -15 350 350" aria-hidden="true" fill="none" stroke="currentColor">
-    <defs><clipPath id={clipId}><path d={sector(fraction)} /></clipPath></defs>
-    <g transform="rotate(-90 160 160)">
-      <g className="rotor">
-        <circle cx="160" cy="160" r="148" strokeDasharray="1 3" pathLength="480" strokeWidth="5" opacity=".65"/>
-        <circle cx="160" cy="160" r="155" strokeWidth="1.5" strokeDasharray={ultron ? "42 18" : "63 4 5 18"} pathLength="360"/>
-        <circle cx="160" cy="160" r="140" strokeDasharray="14 6" pathLength="360" opacity=".65"/>
-      </g>
-      {Array.from({length:teeth},(_,i)=>
-        <g key={i} transform={"rotate(" + i*360/teeth + " 160 160)"}><g className="tooth-shutter" style={{"--tooth-delay":i*34+"ms"}}>
-          {ultron ? <>
-            <path d="M304 92L315 103V217L304 228M320 138V182" strokeWidth="2"/>
-            <path d="M310 126L304 134V186L310 194Z" fill="currentColor"/>
-            <path d="M249 118L255 124V196L249 202" opacity=".6"/>
-          </> : <>
-            <path d="M317 137L322 142V178L317 183" opacity=".65"/>
-            <path d="M298 160H316" strokeWidth="2"/>
-            <circle cx="322" cy="160" r="2" fill="currentColor"/>
-          </>}
-          <path d="M267 160H275M268 155H272M268 165H272" />
-        </g></g>)}
-      <circle cx="160" cy="160" r="132" opacity=".5"/>
-      <circle cx="160" cy="160" r="122" pathLength="360" strokeWidth="10" strokeDasharray={segments} opacity=".16"/>
-      <g clipPath={"url(#"+clipId+")"}>
-        <circle cx="160" cy="160" r="122" pathLength="360" strokeWidth="10" strokeDasharray={segments} className="charge"/>
-        <circle cx="160" cy="160" r="113" strokeWidth="1.5"/>
-      </g>
-      <circle cx="160" cy="160" r="101" opacity=".45" strokeDasharray="1 2"/>
-      <circle cx="160" cy="160" r="94" opacity=".5" strokeDasharray={ultron ? "34 26" : "78 12"} pathLength="360"/>
-    </g>
-  </svg>
-}
-
-// A short-lived, deterministic nanotech swarm. It never alters the timer or stored user data.
-function NanoSwarm({ target }) {
-  const canvas = useRef(null);
-  useEffect(() => {
-    const el = canvas.current, ctx = el?.getContext("2d", { alpha:true });
-    if (!ctx) return;
-    const width = el.clientWidth, height = el.clientHeight;
-    if (!width || !height) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    el.width = Math.round(width*dpr); el.height = Math.round(height*dpr);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    const cx=width/2, cy=height/2, radius=Math.min(width,height)*.294, tau=Math.PI*2;
-    const count = width < 680 ? 650 : 960;
-    let seed=target?480127:710513;
-    const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
-    const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
-    const lerp=(a,b,t)=>a+(b-a)*t;
-    const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
-    const polygon=(a)=>Math.cos(Math.PI/6)/Math.cos(((a+Math.PI/6)% (Math.PI/3)+Math.PI/3)%(Math.PI/3)-Math.PI/6);
-    const point=(a,band,isUltron,offset)=>{
-      if(band<.51) return (isUltron?.89:.88)+offset*.065;
-      if(band<.71) return (isUltron?.75:.74)+offset*.035;
-      if(band<.90) return (isUltron?.98*polygon(a):.98)+offset*.034;
-      return (isUltron?.59*polygon(a):.57)+offset*.035;
-    };
-    const particles=Array.from({length:count},(_,i)=>{
-      const a=rand()*tau, band=rand(), q=rand()-.5;
-      const source=point(a,band,!target,q);
-      const seats=target?6:12;
-      const seam=Math.round(a/tau*seats)*tau/seats;
-      const b=(band>.71 && band<.90)?seam+(rand()-.5)*.22:a+(rand()-.5)*.065;
-      const dest=point(b,band,target,q);
-      return {a,b,source,dest,band,q,delay:(a/tau)*.105+rand()*.058,twist:(target?-1:1)*(1.15+rand()*1.9),orbit:1.13+rand()*.45,phase:rand()*tau,scale:(i<130?2.2+rand()*2.2:.55+rand()*1.7),large:i<130,glint:rand(), px:null,py:null};
-    });
-    const sourceColor=target?[79,242,255]:[255,73,93];
-    const targetColor=target?[255,53,77]:[66,232,255];
-    // Interlocking lattice: plate positions form continuous rings instead of independent sparks.
-    const rows=width<680?5:6, slots=width<680?86:112;
-    const tiles=Array.from({length:rows*slots},(_,i)=>{
-      const row=Math.floor(i/slots), slot=i%slots, a=(slot+(row%2)*.5)/slots*tau;
-      const band=.59+row*.082+(rand()-.5)*.017;
-      const from=(target ? 1 : polygon(a)) * band;
-      const to=(target ? polygon(a) : 1) * band;
-      return {row,slot,a,from,to,phase:(slot/slots + row*.042)%1,tilt:(rand()-.5)*.9,facet:.65+rand()*.45};
-    });
-    const materialSize=radius*2*Math.PI/slots*.85;
-    const duration=2240;let start=null,frame=0, stopped=false;
-    const ttLight=(t,target)=>-Math.PI/2+(target?-1:1)*t*tau*1.6;
-    const paint=(stamp)=>{
-      if(stopped)return;
-      if(start===null)start=stamp;
-      const t=Math.min(1,(stamp-start)/duration);
-      ctx.clearRect(0,0,width,height);
-      const energy=Math.sin(Math.PI*Math.min(1,t))*Math.sin(Math.PI*Math.min(1,t));
-      const wave=smooth((t-.14)/.40)*(1-smooth((t-.48)/.41));
-      // A soft, continuous field behind the solid platelets, not a full-screen flash.
-      if(energy>.015){
-        const haze=ctx.createRadialGradient(cx,cy,radius*.55,cx,cy,radius*1.68);
-        haze.addColorStop(0,"rgba(0,0,0,0)");
-        haze.addColorStop(.43,target?"rgba(255,45,67,"+(energy*.10)+")":"rgba(50,219,255,"+(energy*.095)+")");
-        haze.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=haze;ctx.fillRect(0,0,width,height);
-      }
-      for(const p of particles){
-        const tt=Math.max(0,Math.min(1,(t-p.delay*.65)/(1-p.delay*.60)));
-        const release=smooth(tt/.28), travel=smooth((tt-.13)/.48), lock=smooth((tt-.43)/.34);
-        const orbitWeight=Math.sin(Math.PI*Math.min(1,Math.max(0,(tt-.07)/.82)))*.80;
-        const spin=p.twist*travel*(1-lock);
-        const theta=p.a+delta(p.a,p.b)*lock+spin;
-        const ripple=Math.sin(p.phase+tt*11)*.10*orbitWeight;
-        const r=lerp(lerp(p.source,lerp(p.orbit,1.27,.55),release),p.dest,lock)+ripple;
-        const curl=(target?-1:1)*Math.sin(p.phase+tt*8)*radius*.12*orbitWeight;
-        const x=cx+Math.cos(theta)*radius*r+Math.sin(theta)*curl;
-        const y=cy+Math.sin(theta)*radius*r-Math.cos(theta)*curl;
-        const hue=smooth((tt-.23)/.46);
-        const rgb=sourceColor.map((v,i)=>Math.round(lerp(v,targetColor[i],hue)));
-        const fade=smooth(tt/.15)*(1-smooth((tt-.85)/.15));
-        const alpha=fade*(.48+p.glint*.42);
-        if(alpha<.008)continue;
-        const color="rgb("+rgb.join(",")+")";
-        // Velocity tails turn drifting platelets into coherent nanite streams.
-        if(p.px!==null && orbitWeight>.12 && (p.large||p.glint>.73)){
-          ctx.globalAlpha=alpha*orbitWeight*.48;ctx.strokeStyle=color;ctx.lineWidth=p.large?1.15:.58;
-          const dx=p.px-x,dy=p.py-y,stretch=Math.min(3.2,radius*.18/Math.max(.001,Math.hypot(dx,dy)));ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx*stretch,y+dy*stretch);ctx.stroke();
-        }
-        p.px=x;p.py=y;
-        ctx.save();ctx.translate(x,y);ctx.rotate(theta+Math.PI/2+p.phase*(1-lock)*.42);
-        ctx.globalAlpha=alpha;
-        if(p.large){
-          const k=p.scale*(.82+orbitWeight*.32);
-          // Graphite micro-plates have a bevel and an emissive leading edge.
-          ctx.fillStyle=target?"#2a151b":"#0e2632";ctx.strokeStyle=color;ctx.lineWidth=.7;
-          ctx.beginPath();ctx.moveTo(-k,-k*.53);ctx.lineTo(k*.85,-k*.53);ctx.lineTo(k,k*.2);ctx.lineTo(k*.47,k*.6);ctx.lineTo(-k*.9,k*.52);ctx.closePath();ctx.fill();ctx.stroke();
-          ctx.globalAlpha=alpha*.68;ctx.fillStyle=color;ctx.fillRect(-k*.65,-k*.33,k*1.1,.75);
-        }else{
-          ctx.fillStyle=color;ctx.fillRect(-p.scale*.7,-p.scale*.36,p.scale*1.55,p.scale*.72);
-        }
-        ctx.restore();
-      }
-      // Three-dimensional facets: actual directional normals, depth ordering and metallic face shading.
-      // The lattice rolls out in a coherent helix, changes colour at the material front, then locks in place.
-      const states=[];
-      for(const tile of tiles){
-        const dir=target?-1:1, slotPhase=target?tile.phase:1-tile.phase;
-        const tt=Math.max(0,Math.min(1,(t-slotPhase*.12)/(1-.12)));
-        const release=smooth((tt-.07)/.24), settle=smooth((tt-.45)/.30);
-        const env=Math.sin(Math.PI*Math.max(0,Math.min(1,(tt-.04)/.88)));
-        const alpha=smooth(tt/.13)*(1-smooth((tt-.85)/.15));
-        if(alpha<.01)continue;
-        const bend=(tile.row-rows/2)*.16;
-        const angle=tile.a+dir*(1.01+bend)*release*(1-settle);
-        const r=lerp(tile.from,tile.to,settle)+env*(.20+.11*Math.sin(tile.a*3+tile.row*.55+tt*6)+.04*Math.sin(tile.a*8+tile.row*1.1));
-        const z=radius*.68*env*Math.sin(angle+tile.row*.62+dir*tt*4.6);
-        const persp=1/(1+z/(radius*4));
-        const x=cx+Math.cos(angle)*r*radius*persp;
-        const y=cy+Math.sin(angle)*r*radius*persp*(1-.13*env)+z*.13;
-        const flip=tile.tilt+env*(Math.sin(tile.a*2+tile.row*.52+tt*8));
-        const hue=smooth((tt-.27+Math.sin(tile.a+dir*tt*4)*.07)/.27);
-        states.push({tile,angle,z,persp,x,y,flip,alpha,hue,env,settle});
-      }
-      states.sort((a,b)=>b.z-a.z);
-      for(const q of states){
-        const light=.48+.52*Math.cos(q.angle-ttLight(t,target)+q.flip*.8);
-        const rgb=sourceColor.map((v,i)=>Math.round(lerp(v,targetColor[i],q.hue)));
-        const glint=Math.max(0,Math.cos(q.angle-ttLight(t,target)+.3))**7;
-        const h=materialSize*(.34+.085*q.persp)*q.tile.facet, w=materialSize*(.46+.10*q.persp)*q.tile.facet;
-        const depth=(1.3+q.env*2.1)*q.persp, squish=Math.max(.33,Math.abs(Math.cos(q.flip)));
-        const metal=Math.round(16+46*light+66*glint), face="rgb("+[metal,metal+7,metal+14].join(",")+")";
-        ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.angle+Math.PI/2+q.flip*.28);ctx.scale(q.persp,q.persp*squish);
-        ctx.globalAlpha=q.alpha*.97;
-        // The side-wall and chamfer give the plate visible volume instead of wireframe outlines.
-        ctx.fillStyle=target?"#230d14":"#0a1d28";ctx.beginPath();ctx.moveTo(-w,-h);ctx.lineTo(w,-h);ctx.lineTo(w+depth,h+depth);ctx.lineTo(-w+depth,h+depth);ctx.closePath();ctx.fill();
-        ctx.fillStyle=face;ctx.strokeStyle="rgba("+rgb.join(",")+",.70)";ctx.lineWidth=.62;
-        ctx.beginPath();ctx.moveTo(-w,-h*.57);ctx.lineTo(-w*.55,-h);ctx.lineTo(w*.72,-h);ctx.lineTo(w,-h*.45);ctx.lineTo(w*.84,h*.62);ctx.lineTo(w*.40,h);ctx.lineTo(-w*.76,h);ctx.lineTo(-w,h*.45);ctx.closePath();ctx.fill();ctx.stroke();
-        ctx.fillStyle="rgba(5,9,14,.42)";ctx.beginPath();ctx.moveTo(-w*.72,-h*.35);ctx.lineTo(w*.64,-h*.35);ctx.lineTo(w*.48,h*.25);ctx.lineTo(-w*.5,h*.25);ctx.closePath();ctx.fill();
-        ctx.globalAlpha=q.alpha*(.47+glint*.5);ctx.strokeStyle="rgb("+rgb.join(",")+")";ctx.lineWidth=1.1;
-        ctx.beginPath();ctx.moveTo(-w*.60,-h*.54);ctx.lineTo(w*.5,-h*.54);ctx.stroke();
-        ctx.globalAlpha=q.alpha*.20+q.alpha*glint*.50;ctx.strokeStyle="#e8f4ff";ctx.lineWidth=.82;
-        ctx.beginPath();ctx.moveTo(-w*.5,-h*.81);ctx.lineTo(w*.60,-h*.81);ctx.stroke();
-        ctx.restore();
-      }
-      // A traveling lock front catches successive sections of the final reactor.
-      if(wave>.01){
-        const sweep=(target?-1:1)*tau*(t*.9)+Math.PI/2;
-        ctx.strokeStyle="rgb("+targetColor.join(",")+")";ctx.globalAlpha=wave*.48;ctx.lineWidth=1.7;
-        ctx.beginPath();ctx.arc(cx,cy,radius*1.14,sweep,sweep+Math.PI*.53);ctx.stroke();
-      }
-      // Three precise energy fronts travel with the assembly, then disappear.
-      if(t>.18 && t<.89){
-        const v=smooth((t-.18)/.71);
-        ctx.globalAlpha=(1-Math.abs(v-.5)*2)*.33;ctx.lineWidth=.8;
-        ctx.strokeStyle=target?"#ff526d":"#6df2ff";
-        for(let j=0;j<3;j++){let rr=radius*(1.55-.65*v)-j*10;ctx.beginPath();ctx.arc(cx,cy,Math.max(1,rr),v*tau+j*.6,v*tau+j*.6+Math.PI*.95);ctx.stroke()}
-      }
-      ctx.globalAlpha=1;
-      if(t<1)frame=requestAnimationFrame(paint);
-    };
-    frame=requestAnimationFrame(paint);
-    return ()=>{stopped=true;cancelAnimationFrame(frame);ctx.clearRect(0,0,width,height)};
-  },[target]);
-  return <canvas className="nano-field" ref={canvas} aria-hidden="true"/>;
-}
-
-
-function sector(fraction) {
-  const angle = Math.min(fraction, .999999) * Math.PI * 2;
-  return `M160 160H320 A160 160 0 ${fraction > .5 ? 1 : 0} 1 ${160+160*Math.cos(angle)} ${160+160*Math.sin(angle)}Z`;
-}
 
 function readTheme() {
   try { return localStorage.getItem("my-todo-theme") === "ultron"; }
@@ -388,9 +184,6 @@ function App() {
   const [pulseOpen,setPulseOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [focusView, setFocusView] = useState(false);
-  const [modeShift, setModeShift] = useState(null);
-  const lastShift = useRef(null);
-  const closeHandoff = useCallback(() => setModeShift(null), []);
   const [voiceEvent, setVoiceEvent] = useState(null);
   const [tasks, setTasks] = useState(() => read("my-todo-tasks", []));
   const [filter, setFilter] = useState("All");
@@ -458,20 +251,7 @@ function App() {
   });
   const peakMinutes = Math.max(1,...week.map(d=>d.minutes));
 
-  const switchMode = target => {
-    if (target === ultron) return;
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const rect = document.querySelector(".timer-section .dial")?.getBoundingClientRect();
-      const nextShift={ id:performance.now(), target, x:rect ? rect.left+rect.width/2 : innerWidth/2, y:rect ? rect.top+rect.height/2 : innerHeight/2, size:rect ? rect.width : Math.min(innerWidth,innerHeight)*.6 };
-      lastShift.current=nextShift;setModeShift(nextShift);
-    }
-    setUltron(target);
-  };
-  useEffect(() => {
-    if (!modeShift) return;
-    const timerId = setTimeout(()=>setModeShift(null), 12500);
-    return () => clearTimeout(timerId);
-  }, [modeShift]);
+  const switchMode = target => setUltron(target);
 
   const toggleFocusView = async () => {
     if (focusView) {
@@ -812,7 +592,7 @@ function App() {
 
   const dial = (
 <div className="dial">
-          <Reactor key={String(ultron)} ultron={ultron} fraction={remaining / durations[phase]} />
+          <FlowReactor ultron={ultron} fraction={remaining / durations[phase]} />
 
           <div className="readout">
           <div key={phase + isRunning + paused} className="timer-heading" role="status">
@@ -827,15 +607,16 @@ function App() {
 
   return (
     <main
-      className={`todo-page ${ultron ? "ultron" : "jarvis"}${focusView ? " focus-view" : ""}${modeShift ? " cinematic-active" : ""}`}
+      className={`todo-page ${ultron ? "ultron" : "jarvis"}${focusView ? " focus-view" : ""}`}
     >
+      <NanoSweep/>
       <section className="todo-card">
 
         {/* HEADER */}
         <header className="top-row">
           <h1>
-            <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d={ultron ? "M2 8L20 18L38 8L31 29L20 36L9 29ZM12 18L20 24L28 18" : "M20 2L36 11V29L20 38L4 29V11ZM10 14H30L20 30Z"} />
+            <svg className="flow-logo" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path className="mark-jarvis" d="M20 2L36 11V29L20 38L4 29V11ZM10 14H30L20 30Z"/><path className="mark-ultron" d="M2 8L20 18L38 8L31 29L20 36L9 29ZM12 18L20 24L28 18"/>
             </svg>
             ORBIT
           </h1>
@@ -1104,8 +885,6 @@ function App() {
         <footer className="orbit-tools"><InstallPrompt/><OrbitBackup tasks={tasks} focus={focus} ultron={ultron} onRestore={restoreData}/></footer>
       </section>
       {paletteOpen && <CommandPalette commands={commandActions} onClose={()=>setPaletteOpen(false)} onAdd={addQuickTask}/>}
-      {lastShift.current && <CinematicHandoff shift={modeShift || lastShift.current} active={!!modeShift} clock={clock} running={isRunning} onSkip={closeHandoff}
-        fallback={modeShift ? <div className="cinema-fallback" key={modeShift.id}><div className="cinema-fallback-reactor"><Reactor ultron={modeShift.target} fraction={remaining/durations[phase]}/></div><NanoSwarm target={modeShift.target}/></div> : null}/>}
       {mini && !mini.closed && createPortal(
         <section className={ultron ? "mini ultron" : "mini jarvis"} data-running={isRunning}>
           {modes}

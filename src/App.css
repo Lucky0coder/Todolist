@@ -1,9 +1,9 @@
 .jarvis,.ultron {
- --a:#62f4ff; --b:#1badff; --rgb:34,204,255; --dim:#a0bac9; --round:12px;
- --panel:rgba(var(--rgb),.055); --line:rgba(var(--rgb),.24);
+ --a:#62f4ff; --b:#1badff; --rgb:34,204,255; --glow:#22ccff; --dim:#a0bac9; --round:12px;
+ --panel:color-mix(in srgb,var(--glow) 5.5%,transparent); --line:color-mix(in srgb,var(--glow) 24.0%,transparent);
  background:#000; color:#f4fbff; font-size:15px; line-height:1.45;
 }
-.ultron { --a:#ff7278; --b:#ff344b; --rgb:255,45,61; --dim:#cfafb4; --round:3px }
+.ultron { --a:#ff7278; --b:#ff344b; --rgb:255,45,61; --glow:#ff2d3d; --dim:#cfafb4; --round:3px }
 .todo-card { width:min(1140px,92%); margin:auto; padding-bottom:64px }
 .top-row,h1,.modes,.timer-controls,.stats,.progress-labels,.filters,.task-label,.subtask-item,.subtask-add-row,h2,.float {
  display:flex; gap:12px; align-items:center;
@@ -18,7 +18,7 @@ button,input { border:1px solid var(--line); background:var(--panel); color:inhe
 button,summary,input[type=checkbox] { cursor:pointer }
 button { font-weight:600 }
 button:disabled { opacity:.75; cursor:default }
-button:not(:disabled):hover,button[aria-pressed=true] { background:rgba(var(--rgb),.13); border-color:var(--a); color:var(--a) }
+button:not(:disabled):hover,button[aria-pressed=true] { background:color-mix(in srgb,var(--glow) 13.0%,transparent); border-color:var(--a); color:var(--a) }
 :focus-visible { outline:2px solid var(--a); outline-offset:3px }
 input::placeholder { color:var(--dim); opacity:1 }
 .modes { gap:4px; padding:3px; border:1px solid var(--line); border-radius:calc(var(--round) + 3px) }
@@ -31,7 +31,7 @@ input::placeholder { color:var(--dim); opacity:1 }
 }
 .timer-section:before,.timer-section:after {
  content:""; position:absolute; width:100%; height:100%; z-index:-1; pointer-events:none;
- background:radial-gradient(ellipse closest-side,rgba(var(--rgb),.11),transparent);
+ background:radial-gradient(ellipse closest-side,color-mix(in srgb,var(--glow) 11.0%,transparent),transparent);
 }
 .timer-section:after {
  background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 32px),repeating-linear-gradient(var(--line) 0 1px,transparent 1px 32px);
@@ -50,7 +50,7 @@ small,.timer-heading { font:600 12px/1.5 Consolas,monospace; letter-spacing:.15e
 .float { font-size:14px; padding:6px 0; margin:8px 0 0; gap:8px }
 .float:hover,.float[aria-pressed=true] { padding-inline:6px }
 .timer-note,.hint { margin:4px 0; font-size:13px }
-.dial { position:relative; color:var(--a); width:100%; container-type:inline-size; margin:auto; transition:color .4s; background:radial-gradient(circle,#000 30%,rgba(var(--rgb),.16) 46%,transparent 69%) }
+.dial { position:relative; color:var(--a); width:100%; container-type:inline-size; margin:auto; transition:color .4s; background:radial-gradient(circle,#000 30%,color-mix(in srgb,var(--glow) 16.0%,transparent) 46%,transparent 69%) }
 .dial svg { display:block; width:100%; overflow:visible }
 .charge { filter:drop-shadow(0 0 4px var(--b)) }
 .rotor { transform-origin:160px 160px; animation:spin 48s linear infinite paused }
@@ -58,7 +58,7 @@ small,.timer-heading { font:600 12px/1.5 Consolas,monospace; letter-spacing:.15e
 .ultron .rotor { animation-direction:reverse }
 @keyframes spin { to { transform:rotate(360deg) } }
 .readout { position:absolute; inset:0; display:grid; align-content:center; justify-items:center; gap:1.5cqw }
-.timer-display { font:600 14cqw/1.1 Consolas,monospace; letter-spacing:-.07em; color:white; text-shadow:0 0 21px rgba(var(--rgb),.38) }
+.timer-display { font:600 14cqw/1.1 Consolas,monospace; letter-spacing:-.07em; color:white; text-shadow:0 0 21px color-mix(in srgb,var(--glow) 38.0%,transparent) }
 .timer-heading,.readout small { font-size:3cqw; letter-spacing:.09em }
 .readout small { color:var(--dim) }
 .stats { gap:0; margin:18px 0 24px }
@@ -78,7 +78,7 @@ h2 { justify-content:start; margin:0; font-size:24px }
 .tools-row { grid-area:1/2 }
 .task-list { padding:0; margin:0; list-style:none }
 .task-item { border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; padding:14px 16px; flex-wrap:wrap; transition:background .3s,box-shadow .3s }
-.task-item[data-focus=true] { background:linear-gradient(90deg,rgba(var(--rgb),.12),transparent); box-shadow:inset 3px 0 var(--a) }
+.task-item[data-focus=true] { background:linear-gradient(90deg,color-mix(in srgb,var(--glow) 12.0%,transparent),transparent); box-shadow:inset 3px 0 var(--a) }
 .task-label { flex:1 1 160px; min-width:0; font-size:17px; font-weight:550 }
 input[type=checkbox] { appearance:none; padding:0; margin:0; flex:none; width:20px; height:20px; min-height:0; border:1px solid var(--dim); border-radius:calc(var(--round)/2); display:grid; place-items:center }
 input:checked { background:var(--a); border-color:var(--a) }
@@ -162,7 +162,7 @@ summary:hover { color:var(--a) }
  .float { font-size:12px }
 }
 @media(max-width:420px) { .today-date { font-size:10px } }
-.modes button[aria-pressed=true] { background:rgba(var(--rgb),.16); color:var(--a); border-color:rgba(var(--rgb),.54) }
+.modes button[aria-pressed=true] { background:color-mix(in srgb,var(--glow) 16.0%,transparent); color:var(--a); border-color:color-mix(in srgb,var(--glow) 54.0%,transparent) }
 .modes button:not([aria-pressed=true]) { color:var(--dim) }
 .modes button { transition:background .28s,color .28s,border-color .28s,box-shadow .28s }
 @media(max-width:760px) { .today-date { min-height:18px } }
@@ -206,7 +206,7 @@ summary:hover { color:var(--a) }
 .week-day { display:grid; grid-template-rows:20px 100px 18px; justify-items:center; align-items:end; min-width:0; font:600 11px Consolas,monospace }
 .week-day span { color:var(--dim) }
 .week-day small { letter-spacing:0; font-size:10px }
-.bar-track { width:min(100%,24px); height:100%; display:flex; flex-direction:column; justify-content:flex-end; background:rgba(var(--rgb),.045); border-bottom:1px solid var(--line); border-radius:2px 2px 0 0; overflow:hidden }
+.bar-track { width:min(100%,24px); height:100%; display:flex; flex-direction:column; justify-content:flex-end; background:color-mix(in srgb,var(--glow) 4.5%,transparent); border-bottom:1px solid var(--line); border-radius:2px 2px 0 0; overflow:hidden }
 .bar-track i { display:block; width:100%; background:linear-gradient(0deg,var(--b),var(--a)); box-shadow:0 0 12px var(--line); transition:height .5s }
 .mission-grid ul { margin:0;padding:0; list-style:none; max-height:160px; overflow:auto }
 .mission-grid li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--line); font-size:12px }
@@ -421,7 +421,7 @@ summary:hover { color:var(--a) }
 .command-list button { display:flex; align-items:center; justify-content:space-between; gap:12px; text-align:left; border:1px solid transparent; background:transparent; padding:9px 10px; min-height:40px; }
 .command-list button span { overflow-wrap:anywhere; min-width:0 }
 .command-list button small { font-size:10px; letter-spacing:0; color:var(--dim); text-transform:none; text-align:right; }
-.command-list button[data-active=true] { border-color:var(--a); background:rgba(var(--rgb),.12); color:var(--a) }
+.command-list button[data-active=true] { border-color:var(--a); background:color-mix(in srgb,var(--glow) 12.0%,transparent); color:var(--a) }
 .command-list p { font-size:13px; color:var(--dim); padding:4px }
 .command-shell footer { display:flex; justify-content:space-between; align-items:center; font:500 11px Consolas,monospace; color:var(--dim); border-top:1px solid var(--line); padding-top:9px }
 .mission-objectives { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:10px 18px; border-top:1px solid var(--line); padding:15px 18px; }
@@ -438,7 +438,7 @@ summary:hover { color:var(--a) }
 .goal-form button { padding:6px 10px; min-height:35px; color:var(--a); font-size:12px; white-space:nowrap }
 .achievement-list { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:7px }
 .achievement-list span { border:1px solid var(--line); border-radius:var(--round); padding:5px 8px; font:600 11px Consolas,monospace; color:var(--dim) }
-.achievement-list [data-earned=true] { color:var(--a); background:rgba(var(--rgb),.13); border-color:var(--a); box-shadow:inset 0 0 8px var(--line) }
+.achievement-list [data-earned=true] { color:var(--a); background:color-mix(in srgb,var(--glow) 13.0%,transparent); border-color:var(--a); box-shadow:inset 0 0 8px var(--line) }
 .goal-note { grid-column:1/-1; margin:0; color:var(--dim); font-size:11px }
 .orbit-tools { display:flex; flex-wrap:wrap; gap:12px; border-top:1px solid var(--line); padding:10px 0 }
 .orbit-tools>details { flex:1 1 210px; min-width:0; border:1px solid var(--line); border-radius:var(--round); padding:0 12px; background:var(--panel) }
@@ -493,136 +493,33 @@ summary:hover { color:var(--a) }
 @keyframes stage-three {0%,61%{opacity:0}68%,92%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.handoff-active .timer-section .dial:after{display:none!important}}
 
-/* A new cinematic mode transfer: blackout, actual perspective scene, return to the live dashboard. */
-.cinematic-handoff.mode-handoff { position:fixed; inset:0; z-index:100; overflow:hidden; pointer-events:none; background:transparent; color:var(--incoming); animation:none; display:block; --incoming:#ff3657; --outgoing:#68ecff; }
-.cinematic-handoff.to-jarvis { --incoming:#6cf4ff; --outgoing:#ff3657; }
-.cinematic-handoff.mode-handoff:before { content:none; }
-.cinema-blackout,.cinema-vignette,.cinema-floor,.cinema-sweep,.cinema-frame { position:absolute; pointer-events:none; }
-.cinema-blackout { inset:0; background:#010205; animation:cinema-cover 2.8s both; }
-.cinema-vignette { inset:0; background:radial-gradient(ellipse at center, color-mix(in srgb,var(--incoming) 9%,#020306) 0, #020306 38%,#000 79%); animation:cinema-vignette 2.8s both; }
-.cinema-floor { left:-25%; width:150%; height:44%; bottom:-12%; background:repeating-linear-gradient(0deg,transparent 0 35px,color-mix(in srgb,var(--incoming) 22%,transparent) 36px 37px),repeating-linear-gradient(90deg,transparent 0 35px,color-mix(in srgb,var(--incoming) 16%,transparent) 36px 37px); transform:perspective(380px) rotateX(65deg); transform-origin:center bottom; mask-image:radial-gradient(ellipse 60% 60% at center,black,transparent); animation:cinema-floor-in 2.8s both; }
-.cinema-sweep { inset:0; background:linear-gradient(110deg,transparent 43%,color-mix(in srgb,var(--incoming) 11%,transparent) 48%,color-mix(in srgb,var(--incoming) 40%,transparent) 49%,transparent 52%); mix-blend-mode:screen; animation:cinema-sweep-in 2.8s both; }
-.to-jarvis .cinema-sweep { animation-name:cinema-sweep-reverse }
-.cinema-frame { inset:clamp(10px,2.8vw,35px); animation:cinema-interface-in 2.8s both; }
-.cinema-frame i { width:clamp(17px,3vw,38px); height:clamp(17px,3vw,38px); position:absolute; border-color:var(--incoming); border-style:solid; border-width:0; filter:drop-shadow(0 0 7px var(--incoming)); opacity:.7; }
-.cinema-frame i:nth-child(1){top:0;left:0;border-width:2px 0 0 2px}.cinema-frame i:nth-child(2){top:0;right:0;border-width:2px 2px 0 0}.cinema-frame i:nth-child(3){bottom:0;left:0;border-width:0 0 2px 2px}.cinema-frame i:nth-child(4){bottom:0;right:0;border-width:0 2px 2px 0}
-.cinema-top { position:absolute; top:clamp(26px,6vh,68px); left:clamp(22px,5vw,80px); right:clamp(22px,5vw,80px); display:flex; align-items:flex-start; gap:20px; justify-content:space-between; font:600 clamp(9px,1.15vw,13px)/1.4 Consolas,monospace; letter-spacing:.15em; text-shadow:0 0 15px color-mix(in srgb,var(--incoming) 60%,transparent); animation:cinema-interface-in 2.8s both; }
-.cinema-top>div { display:grid; gap:5px; }
-.cinema-top span { color:color-mix(in srgb,var(--incoming) 63%,#b2c5cd); font-size:10px; }
-.cinema-top b { color:var(--incoming); font-weight:700; white-space:nowrap; }
-.cinema-time { margin-left:auto; text-align:right; }
-.cinema-time b { font-size:22px; color:#e9f6ff; letter-spacing:.045em; }
-.cinema-skip { pointer-events:auto; background:rgba(0,0,0,.48); border:1px solid color-mix(in srgb,var(--incoming) 35%,transparent); color:var(--incoming); padding:8px 12px; font:600 12px Consolas,monospace; border-radius:4px; min-height:32px; }
-.cinema-skip kbd { color:#a3b5c0; font-size:10px; margin-left:6px; }
-.cinema-stage { position:absolute; left:50%; top:48%; translate:-50% -50%; width:min(76vw,65vh,660px); aspect-ratio:1; animation:cinema-stage-return 2.8s cubic-bezier(.25,.68,.28,1) both; transform-origin:center; }
-.cinema-model { position:absolute; inset:0; z-index:3; }
-.cinema-model canvas { display:block; width:100%; height:100%; }
-.cinema-fallback { position:absolute; inset:0; }
-.cinema-fallback-reactor { position:absolute; inset:12%; color:var(--incoming); filter:drop-shadow(0 0 15px var(--incoming)); animation:cinema-fallback-appear 2.6s both; }
-.cinema-fallback-reactor svg { width:100%; height:100%; display:block; }
-.cinema-fallback .nano-field { width:154%!important;height:154%!important; top:-27%;left:-27% }
-.cinema-ambient { position:absolute; inset:-22%; background:radial-gradient(circle,transparent 25%,color-mix(in srgb,var(--incoming) 10%,transparent) 44%,transparent 69%); filter:blur(8px); animation:cinema-core-light 2.8s both; }
-.cinema-orbit { position:absolute; inset:0; border:1px solid var(--incoming); border-radius:50%; opacity:0; transform-origin:center; animation:cinema-orbit-lock 2.8s both; }
-.cinema-orbit.orbit-one { inset:0; border-style:solid; border-left-color:transparent; border-right-color:transparent; }
-.cinema-orbit.orbit-two { inset:7%; border-style:dashed; border-color:var(--outgoing); animation-name:cinema-orbit-reverse; }
-.cinema-orbit.orbit-three { inset:16%; border-top-color:transparent; border-bottom-color:transparent; animation-name:cinema-orbit-inner; }
-.cinema-reticle { position:absolute; inset:4%; animation:cinema-reticle-lock 2.8s both; z-index:4; }
-.cinema-reticle i { height:19px; width:19px; border:1px solid var(--incoming); position:absolute; border-width:0; }
-.cinema-reticle i:nth-child(1){left:0;top:0;border-top-width:1px;border-left-width:1px}.cinema-reticle i:nth-child(2){right:0;top:0;border-top-width:1px;border-right-width:1px}.cinema-reticle i:nth-child(3){left:0;bottom:0;border-bottom-width:1px;border-left-width:1px}.cinema-reticle i:nth-child(4){right:0;bottom:0;border-bottom-width:1px;border-right-width:1px}
-.cinema-side { position:absolute; top:43%; display:grid; gap:7px; font:600 11px Consolas,monospace; letter-spacing:.12em; text-shadow:0 0 12px var(--incoming); animation:cinema-interface-in 2.8s both; }
-.cinema-left { left:clamp(25px,7vw,125px); color:var(--outgoing); }
-.cinema-right { right:clamp(25px,7vw,125px); color:var(--incoming); text-align:right; }
-.cinema-side span { opacity:.7; font-size:9px; }
-.cinema-side strong { font-size:18px; letter-spacing:.10em; }
-.cinema-side i { height:1px; background:currentColor; width:55%; opacity:.45; }
-.cinema-side i:nth-of-type(2){width:76%;opacity:.6}.cinema-side i:nth-of-type(3){width:31%;opacity:.8}
-.cinema-right i { justify-self:end }
-.cinema-bottom { position:absolute; left:50%; bottom:clamp(30px,8vh,95px); translate:-50% 0; width:min(85vw,600px); text-align:center; font:600 12px Consolas,monospace; letter-spacing:.17em; animation:cinema-interface-in 2.8s both; }
-.cinema-route { display:flex; justify-content:center; align-items:center; gap:11px; color:var(--outgoing); font-size:clamp(9px,1.4vw,12px); }
-.cinema-route i { width:34px; height:1px; background:linear-gradient(90deg,var(--outgoing),var(--incoming)); }
-.cinema-phase { position:relative; height:clamp(42px,7vh,66px); margin:10px 0; }
-.cinema-phase b { position:absolute; inset:0; display:grid; place-items:center; text-align:center; font:700 clamp(18px,3.8vw,38px)/1.1 Consolas,monospace; letter-spacing:.14em; color:var(--incoming); text-shadow:0 0 12px color-mix(in srgb,var(--incoming) 60%,transparent); opacity:0; }
-.cinema-phase b:nth-child(1){color:var(--outgoing);animation:cinema-stage-one 2.8s both}
-.cinema-phase b:nth-child(2){animation:cinema-stage-two 2.8s both}
-.cinema-phase b:nth-child(3){animation:cinema-stage-three 2.8s both}
-.cinema-progress { height:3px; background:color-mix(in srgb,var(--incoming) 16%,transparent); overflow:hidden; }
-.cinema-progress i { height:100%; display:block; width:100%; transform-origin:left; background:linear-gradient(90deg,var(--outgoing),var(--incoming)); box-shadow:0 0 15px var(--incoming); animation:cinema-progress 2.30s cubic-bezier(.3,.16,.4,1) both; }
-.cinema-step-labels { display:flex; justify-content:space-between; color:color-mix(in srgb,var(--incoming) 60%,#bec5ca); font-size:9px; margin-top:8px; }
-.sr-only { position:absolute!important; width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0 }
-.cinematic-active .dial>svg { animation:none!important }
-@keyframes cinema-cover {0%{opacity:0}8%,77%{opacity:1}100%{opacity:0}}
-@keyframes cinema-vignette {0%{opacity:0}10%,78%{opacity:1}100%{opacity:0}}
-@keyframes cinema-floor-in {0%,6%{opacity:0}25%,72%{opacity:.55}92%,100%{opacity:0}}
-@keyframes cinema-sweep-in {0%{opacity:0;translate:-55% 0}14%{opacity:.45}58%{opacity:.28;translate:55% 0}100%{opacity:0;translate:60% 0}}
-@keyframes cinema-sweep-reverse {0%{opacity:0;translate:55% 0}14%{opacity:.45}58%{opacity:.28;translate:-55% 0}100%{opacity:0;translate:-60% 0}}
-@keyframes cinema-interface-in {0%{opacity:0;transform:translateY(8px)}13%,78%{opacity:1;transform:translateY(0)}94%,100%{opacity:0;transform:translateY(-4px)}}
-@keyframes cinema-stage-return {0%{opacity:0;transform:scale(.8)}12%,76%{opacity:1;transform:scale(1)}88%{opacity:.92;transform:translate(calc(var(--return-x) * .55),calc(var(--return-y) * .55)) scale(calc((1 + var(--return-scale)) / 2))}100%{opacity:0;transform:translate(var(--return-x),var(--return-y)) scale(var(--return-scale))}}
-@keyframes cinema-core-light {0%{opacity:0;transform:scale(.8)}18%{opacity:.8;transform:scale(1)}55%{opacity:.55;transform:scale(1.14)}77%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.1)}}
-@keyframes cinema-orbit-lock {0%{opacity:0;transform:rotate(-130deg) scale(.7)}20%{opacity:.4;transform:rotate(-40deg) scale(1.04)}48%{opacity:.2;transform:rotate(140deg) scale(1.12)}74%{opacity:.7;transform:rotate(165deg) scale(1)}100%{opacity:0;transform:rotate(175deg) scale(1.06)}}
-@keyframes cinema-orbit-reverse {0%{opacity:0;transform:rotate(130deg) scale(.8)}20%{opacity:.45;transform:rotate(40deg) scale(1)}56%{opacity:.2;transform:rotate(-150deg) scale(1.11)}74%{opacity:.5;transform:rotate(-165deg) scale(1)}100%{opacity:0;transform:rotate(-185deg) scale(1.06)}}
-@keyframes cinema-orbit-inner {0%,20%{opacity:0;transform:scale(.75)}43%{opacity:.45;transform:scale(1.18) rotate(90deg)}76%{opacity:.8;transform:scale(1) rotate(125deg)}100%{opacity:0;transform:scale(1.1) rotate(130deg)}}
-@keyframes cinema-reticle-lock {0%{opacity:0;transform:scale(1.18)}20%{opacity:.5;transform:scale(1.08)}47%{opacity:.38;transform:scale(1.10)}73%{opacity:.8;transform:scale(.98)}93%,100%{opacity:0;transform:scale(1.02)}}
-@keyframes cinema-stage-one {0%,5%{opacity:0;transform:translateY(12px)}12%,26%{opacity:1;transform:translateY(0)}32%,100%{opacity:0;transform:translateY(-6px)}}
-@keyframes cinema-stage-two {0%,25%{opacity:0;transform:translateY(12px)}32%,60%{opacity:1;transform:translateY(0)}68%,100%{opacity:0;transform:translateY(-6px)}}
-@keyframes cinema-stage-three {0%,61%{opacity:0;transform:translateY(10px) scale(.96)}69%,87%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(0) scale(1.02)}}
-@keyframes cinema-progress {from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@keyframes cinema-fallback-appear {0%,22%{opacity:.07;transform:rotate(-40deg) scale(.62)}56%{opacity:.65;transform:rotate(7deg) scale(.95)}79%,100%{opacity:1;transform:rotate(0) scale(1)}}
-@media(max-width:760px){
- .cinema-stage { width:min(92vw,55vh,520px); top:45%; }
- .cinema-top { left:22px;right:22px;top:25px;gap:8px; }
- .cinema-top b { font-size:11px; }
- .cinema-top span { font-size:8px;letter-spacing:.06em; }
- .cinema-time b { font-size:16px; }
- .cinema-skip { padding:5px 7px;font-size:10px }
- .cinema-skip kbd{display:none}
- .cinema-side {display:none}
- .cinema-bottom {bottom:clamp(35px,12vh,100px)}
- .cinema-phase b {font-size:clamp(17px,5vw,25px);letter-spacing:.08em}
- .cinema-step-labels {font-size:8px;letter-spacing:.06em}
-}
-@media(prefers-reduced-motion:reduce){.cinematic-handoff{display:none!important}}
 
-/* Start the timed choreography only once the first real 3D frame has rendered.
-   The temporary blackout and skip affordance prevent a shader warm-up from cutting the scene. */
-.cinema-initializing .cinema-blackout { animation:none; opacity:1 }
-.cinema-initializing .cinema-vignette { animation:none; opacity:.7 }
-.cinema-initializing .cinema-top { animation:none; opacity:1 }
-.cinema-initializing .cinema-stage { animation:none; opacity:0 }
-.cinema-initializing .cinema-side,.cinema-initializing .cinema-bottom,.cinema-initializing .cinema-sweep,.cinema-initializing .cinema-floor,.cinema-initializing .cinema-frame { animation:none;opacity:0 }
-.cinema-loading { position:absolute;top:50%;left:50%;translate:-50% -50%;display:flex;align-items:center;gap:12px;color:var(--incoming);font:600 12px Consolas,monospace;letter-spacing:.15em;white-space:nowrap; }
-.cinema-loading i { width:19px;height:19px;border:1px solid color-mix(in srgb,var(--incoming) 40%,transparent);border-top-color:var(--incoming);border-radius:50%;animation:spin .7s linear infinite }
-@keyframes cinema-cover {0%,77%{opacity:1}100%{opacity:0}}
-/* The return is event-driven: wait for the actual locked 3D pose, hold, then reveal the dashboard. */
-.cinema-ready .cinema-blackout { animation:none; opacity:1 }
-.cinema-ready .cinema-vignette { animation:none; opacity:1 }
-.cinema-ready .cinema-stage { animation:cinema-stage-enter .34s ease-out both; opacity:1; transform:scale(1) }
-.cinema-ready .cinema-top,.cinema-ready .cinema-bottom,.cinema-ready .cinema-frame,.cinema-ready .cinema-side { animation:cinema-hud-enter .25s ease-out both; }
-.cinema-ready .cinema-phase b:nth-child(1) { animation:cinema-release-label .85s both }
-.cinema-ready .cinema-phase b:nth-child(2) { animation:cinema-rebuild-label .85s both }
-.cinema-ready .cinema-phase b:nth-child(3) { animation:none; opacity:0; }
-.cinema-ready .cinema-progress i { animation:cinema-progress-pending 2.15s linear both }
-.cinema-locked .cinema-phase b:nth-child(1),.cinema-locked .cinema-phase b:nth-child(2){animation:none;opacity:0}
-.cinema-locked .cinema-phase b:nth-child(3){animation:cinema-online-label .14s ease-out both;opacity:1}
-.cinema-locked .cinema-progress i{animation:cinema-progress-lock .16s ease-out both}
-.cinema-finishing .cinema-blackout,.cinema-finishing .cinema-vignette{animation:cinema-return-cover .55s ease-in-out both}
-.cinema-finishing .cinema-stage{animation:cinema-return-stage .55s cubic-bezier(.3,.6,.24,1) both}
-.cinema-finishing .cinema-top,.cinema-finishing .cinema-bottom,.cinema-finishing .cinema-frame,.cinema-finishing .cinema-side,.cinema-finishing .cinema-floor{animation:cinema-return-hud .47s ease-in both}
-@keyframes cinema-stage-enter {from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
-@keyframes cinema-hud-enter {from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
-@keyframes cinema-release-label {0%{opacity:0}12%,65%{opacity:1}100%{opacity:0}}
-@keyframes cinema-rebuild-label {0%,63%{opacity:0}100%{opacity:1}}
-@keyframes cinema-online-label {from{opacity:.4;transform:scale(.98)}to{opacity:1;transform:scale(1)}}
-@keyframes cinema-progress-pending {from{transform:scaleX(0)}to{transform:scaleX(.9)}}
-@keyframes cinema-progress-lock {from{transform:scaleX(.9)}to{transform:scaleX(1)}}
-@keyframes cinema-return-cover {0%{opacity:1}100%{opacity:0}}
-@keyframes cinema-return-hud {0%{opacity:1}100%{opacity:0}}
-@keyframes cinema-return-stage {0%{opacity:1;transform:scale(1)}40%{opacity:.95;transform:translate(calc(var(--return-x)*.35),calc(var(--return-y)*.35)) scale(.96)}100%{opacity:0;transform:translate(var(--return-x),var(--return-y)) scale(var(--return-scale))}}
-.cinema-phase { height:clamp(42px,7vh,72px); }
-.cinema-phase b { font-size:clamp(18px,3.1vw,30px); }
-.cinema-skip:focus-visible { outline-color:var(--incoming); }
-@media(max-width:760px){.cinema-phase b{font-size:clamp(17px,5vw,25px)}}
-/* Preserve a single GPU context for later switches. Idle stage has no active animation or pointer events. */
-.cinematic-handoff.cinema-idle { position:fixed; inset:0; z-index:-1; visibility:hidden; pointer-events:none; overflow:hidden; }
-.cinema-idle *, .cinema-idle *:before, .cinema-idle *:after { animation:none!important; transition:none!important; }
-.cinema-idle .cinema-stage { opacity:0; transform:none; }
-.cinema-idle .cinema-skip { pointer-events:none; }
+/* One in-place morph: the same frame clock drives geometry and the entire HUD palette. */
+.jarvis,.ultron { --flow-mode:0; --a:color-mix(in hsl increasing hue,#62f4ff,#ff7278 calc(var(--flow-mode)*100%)); --b:color-mix(in hsl increasing hue,#1badff,#ff344b calc(var(--flow-mode)*100%)); --dim:color-mix(in srgb,#a0bac9,#cfafb4 calc(var(--flow-mode)*100%)); --glow:color-mix(in hsl increasing hue,#22ccff,#ff2d3d calc(var(--flow-mode)*100%)); --round:calc(12px - 9px*var(--flow-mode)); }
+.ultron { --flow-mode:1; }
+.todo-page,.mini,.dial { transition:none }
+.dial > .flow-reactor { animation:none; transform-origin:center center; }
+.dial .rotor,.ultron .dial .rotor { animation-direction:normal; }
+.timer-section:after,.ultron .timer-section:after { transform:skewX(calc(-18deg*var(--flow-mode))); width:calc(100% - 15%*var(--flow-mode)); justify-self:center; }
+.target small:before,.today>small:before,.ultron .target small:before,.ultron .today>small:before { height:calc(2px + 8px*var(--flow-mode)); transform:skewX(calc(-25deg*var(--flow-mode))); background:var(--a); box-shadow:0 0 9px var(--a); }
+.jarvis .settings,.jarvis .cue,.ultron .settings,.ultron .cue { background:color-mix(in srgb,#07151b,#16090c calc(var(--flow-mode)*100%)); }
+.jarvis .command-palette,.ultron .command-palette { background:color-mix(in srgb,#071319,#100608 calc(var(--flow-mode)*100%)); }
+[data-flow-active] .flow-reactor .charge { filter:drop-shadow(0 0 6px var(--a)); }
+[data-flow-active] .flow-nanites { filter:drop-shadow(0 0 4px var(--a)); }
+.flow-logo .mark-jarvis { opacity:calc(1 - var(--flow-mode)); transform:rotate(calc(24deg*var(--flow-mode))); transform-origin:center }
+.flow-logo .mark-ultron { opacity:var(--flow-mode); transform:rotate(calc(-24deg*(1 - var(--flow-mode)))); transform-origin:center }
+@media(prefers-reduced-motion:reduce) { .flow-reactor { transform:none!important; } }
+
+/* The environmental transformation travels from the existing dial through the live HUD. */
+.nano-sweep-screen { position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; z-index:3; opacity:0; }
+.nano-sweep-screen[data-nano-active] { opacity:1; }
+.todo-page :is(.top-row,.station,.today,.mission-log,.queue,.orbit-tools) {
+ --nano-sample:var(--nano-local,var(--flow-mode));
+ --a:color-mix(in hsl increasing hue,#62f4ff,#ff7278 calc(var(--nano-sample)*100%));
+ --b:color-mix(in hsl increasing hue,#1badff,#ff344b calc(var(--nano-sample)*100%));
+ --dim:color-mix(in srgb,#a0bac9,#cfafb4 calc(var(--nano-sample)*100%));
+ --glow:color-mix(in hsl increasing hue,#22ccff,#ff2d3d calc(var(--nano-sample)*100%));
+ --round:calc(12px - 9px*var(--nano-sample));
+}
+[data-flow-active] :is(button,input) { transition:none; }
+@media(prefers-reduced-motion:reduce){.nano-sweep-screen { display:none!important }}
