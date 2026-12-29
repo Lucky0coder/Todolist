@@ -7,6 +7,8 @@ import "./App.css";
 import "./bg.css";
 import CommandPalette from "./CommandPalette";
 import NaniteReactor from "./NaniteReactor";
+import KeyboardGuide from "./KeyboardGuide";
+import {useOrbitShortcuts} from "./useOrbitShortcuts";
 import InstallPrompt from "./InstallPrompt";
 import OrbitBackup from "./OrbitBackup";
 
@@ -182,6 +184,9 @@ function App() {
   const [taskDue, setTaskDue] = useState("");
   const [pulseOpen,setPulseOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [guideOpen,setGuideOpen]=useState(false);
+  const [keyboardEnabled,setKeyboardEnabled]=useState(()=>read("orbit-keyboard-enabled",true));
+  const [keyboardTab,setKeyboardTab]=useState(()=>read("orbit-keyboard-tab",true));
   const [focusView, setFocusView] = useState(false);
   const [voiceEvent, setVoiceEvent] = useState(null);
   const [tasks, setTasks] = useState(() => read("my-todo-tasks", []));
@@ -232,16 +237,6 @@ function App() {
     if(!Number.isInteger(value)||value<5||value>720)return;
     setFocus(f=>({...f,goalMinutes:value}));
   };
-  useEffect(()=>{
-    const shortcut=e=>{
-      if(document.querySelector(".pulse-panel[open]")) return;
-      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){
-        e.preventDefault();setPaletteOpen(v=>!v)
-      }
-    };
-    window.addEventListener("keydown",shortcut);
-    return ()=>window.removeEventListener("keydown",shortcut);
-  },[]);
   const todayKey = localDate(now);
   const dueSoon = tasks.filter(t => !t.completed && validDate(t.dueDate) && t.dueDate <= todayKey);
   const week = Array.from({length:7}, (_,i) => {
@@ -278,6 +273,8 @@ function App() {
     e.currentTarget.closest("details")?.removeAttribute("open");
   };
 
+  useSavedValue("orbit-keyboard-enabled", keyboardEnabled, setStorageError);
+  useSavedValue("orbit-keyboard-tab", keyboardTab, setStorageError);
   useSavedValue("my-todo-tasks", tasks, setStorageError);
   useSavedValue("my-todo-theme", ultron ? "ultron" : "jarvis", setStorageError);
   useSavedValue("orbit-focus-v1", focus, setStorageError);
@@ -539,15 +536,27 @@ function App() {
     if(focusView)toggleFocusView();
     setTimeout(()=>{const log=document.querySelector(".mission-log");if(log){log.open=true;log.scrollIntoView({block:"nearest",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})}},60);
   };
+  const focusNewTask = () => {
+    if(focusView)toggleFocusView();
+    requestAnimationFrame(()=>document.querySelector(".add-row input")?.focus());
+  };
+  useOrbitShortcuts({
+    palette:()=>setPaletteOpen(v=>!v),guide:()=>setGuideOpen(true),
+    mode:()=>setUltron(v=>!v),jarvis:()=>switchMode(false),ultron:()=>switchMode(true),
+    timer:isRunning?pauseTimer:startTimer,focus:toggleFocusView,newTask:focusNewTask,
+    pulse:()=>setPulseOpen(true),log:openLog
+  },keyboardEnabled,keyboardTab);
   const commandActions = [
-    {id:"pulse",label:"Open Pulse audio visualizer",subtitle:"Local microphone or computer audio",keywords:"sound motion",run:()=>setPulseOpen(true)},
-    {id:"timer",label:isRunning?"Pause timer":paused?"Resume timer":"Start focus timer",subtitle:"Focus controls",keywords:"start pause resume countdown",run:isRunning?pauseTimer:startTimer},
+    {id:"keyboard-guide",label:"Keyboard shortcuts & preferences",subtitle:"? · Configure the control link",keywords:"tab keyboard hotkeys",run:()=>setGuideOpen(true)},
+    {id:"switch-mode",label:"Switch interface mode",subtitle:"Tab / M",run:()=>setUltron(v=>!v)},
+    {id:"pulse",label:"Open Pulse audio visualizer",subtitle:"P · Local microphone or computer audio",keywords:"sound motion",run:()=>setPulseOpen(true)},
+    {id:"timer",label:isRunning?"Pause timer":paused?"Resume timer":"Start focus timer",subtitle:"T / Space · Focus controls",keywords:"start pause resume countdown",run:isRunning?pauseTimer:startTimer},
     {id:"reset",label:"Reset focus timer",subtitle:"Return to full focus duration",run:resetTimer},
     {id:"jarvis",label:"Switch to J.A.R.V.I.S.",subtitle:"Cyan interface",keywords:"jarvis blue mode",run:()=>switchMode(false)},
     {id:"ultron",label:"Switch to Ultron",subtitle:"Crimson interface",keywords:"red mode",run:()=>switchMode(true)},
-    {id:"focus",label:focusView?"Exit focus view":"Open focus view",subtitle:"Distraction-free display",keywords:"fullscreen",run:toggleFocusView},
+    {id:"focus",label:focusView?"Exit focus view":"Open focus view",subtitle:"F · Distraction-free display",keywords:"fullscreen",run:toggleFocusView},
     {id:"float",label:mini?"Close floating timer":"Open floating timer",subtitle:"Timer window",keywords:"popup mini",run:openMini},
-    {id:"log",label:"Open mission log and objectives",subtitle:"History and daily streak",keywords:"goal analytics",run:openLog},
+    {id:"log",label:"Open mission log and objectives",subtitle:"L · History and daily streak",keywords:"goal analytics",run:openLog},
     {id:"today",label:"Show today's missions",subtitle:"Due and overdue tasks",keywords:"today schedule",run:()=>{setFilter("Today"); if(focusView)toggleFocusView()}},
     {id:"all",label:"Show all tasks",subtitle:"Mission queue",run:()=>{setFilter("All"); if(focusView)toggleFocusView()}}
   ];
@@ -570,14 +579,14 @@ function App() {
 
   const modes = (
 <div className="modes" role="group" aria-label="Interface mode">
-            <button aria-pressed={!ultron} onClick={() => switchMode(false)}>Jarvis</button>
-            <button aria-pressed={ultron} onClick={() => switchMode(true)}>Ultron</button>
+            <button aria-keyshortcuts="J" aria-pressed={!ultron} onClick={() => switchMode(false)}>Jarvis</button>
+            <button aria-keyshortcuts="U" aria-pressed={ultron} onClick={() => switchMode(true)}>Ultron</button>
           </div>
   );
 
   const controls = (
 <div className="timer-controls">
-            <button className="timer-button" onClick={isRunning ? pauseTimer : startTimer}>
+            <button aria-keyshortcuts="T" className="timer-button" onClick={isRunning ? pauseTimer : startTimer}>
               {isRunning ? "Pause" : paused ? "Resume" : needsGoal ? "Choose goal" : pending ? "Review" : phase === "Break" ? "Start break" : "Start"}
             </button>
             <button
@@ -880,8 +889,9 @@ function App() {
 
         </section>
         </div>
-        <footer className="orbit-tools"><InstallPrompt/><OrbitBackup tasks={tasks} focus={focus} ultron={ultron} onRestore={restoreData}/></footer>
+        <footer className="orbit-tools"><button className="keyboard-help" type="button" onClick={()=>setGuideOpen(true)}>Keyboard shortcuts ?</button><InstallPrompt/><OrbitBackup tasks={tasks} focus={focus} ultron={ultron} onRestore={restoreData}/></footer>
       </section>
+      {guideOpen && <KeyboardGuide enabled={keyboardEnabled} tabMode={keyboardTab} onEnabled={setKeyboardEnabled} onTab={setKeyboardTab} onClose={()=>setGuideOpen(false)}/>}
       {paletteOpen && <CommandPalette commands={commandActions} onClose={()=>setPaletteOpen(false)} onAdd={addQuickTask}/>}
       {mini && !mini.closed && createPortal(
         <section className={ultron ? "mini ultron" : "mini jarvis"} data-running={isRunning}>

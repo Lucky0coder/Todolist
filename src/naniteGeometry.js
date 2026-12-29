@@ -6,8 +6,14 @@ const polar=(r,t,a)=>{const x=r*Math.cos(a)-t*Math.sin(a),y=r*Math.sin(a)+t*Math
 export function buildNanites(){
  const data=[];
  const add=(a,b,kind,strength,coord,spread,twist)=>{
-   const seed=rnd(data.length);a=[a[0],a[1]-Math.PI/2,a[2],a[3]];b=[b[0],a[1]+wrap(b[1]-Math.PI/2-a[1]),b[2],b[3]];
-   data.push({a,b,seed,spread,twist,kind,strength,coord});
+   // Outer shell plates are Tessellated, so each small component still
+   // belongs to the same settled shape rather than appearing mid-transition.
+   const count=kind===2?3:a[0]>=150?2:1;
+   for(let n=0;n<count;n++){
+     const offset=n-(count-1)/2,ap=polar(a[0],offset*a[2]/count,a[1]-Math.PI/2),bp=polar(b[0],offset*b[2]/count,b[1]-Math.PI/2);
+     const aa=[ap[0],ap[1],a[2]/count*(count===1?1:.94),a[3]],bb=[bp[0],aa[1]+wrap(bp[1]-aa[1]),b[2]/count*(count===1?1:.94),b[3]];
+     data.push({a:aa,b:bb,seed:rnd(data.length),spread,twist,kind,strength,coord});
+   }
  };
  for(let i=0;i<90;i++){
   let a=i*TAU/90,b=Math.floor(i/5)*TAU/18+(i%5-2)*TAU/90*.62;
@@ -48,8 +54,14 @@ export function buildNanites(){
  return data;
 }
 export const cells=buildNanites();
-export function stateAt(cell,p,fraction){
+const smooth=(a,b,t)=>{const x=Math.max(0,Math.min(1,(t-a)/(b-a)));return x*x*(3-2*x)};
+export function stateAt(cell,p,fraction,radius=350*p,incoming=true,phase=p){
  const e0=Math.sin(Math.PI*p),q=Math.max(0,Math.min(1,p+e0*(.12*Math.sin(cell.a[1]+Math.PI/2)+(cell.seed-.5)*.10))),e=Math.sin(Math.PI*q),mix=(a,b)=>a+(b-a)*q;
- const r=mix(cell.a[0],cell.b[0])+cell.spread*e,angle=mix(cell.a[1],cell.b[1])+cell.twist*e;
- return {x:r*Math.cos(angle),y:r*Math.sin(angle),angle:angle+Math.PI/2+(cell.seed-.5)*e*.95,w:mix(cell.a[2],cell.b[2])*(1-.20*e),h:mix(cell.a[3],cell.b[3])*(1-.12*e),hue:184+173*q,light:Math.min(1,(cell.kind===1&&cell.coord>fraction?.18:cell.strength)*(1+.5*e)),kind:cell.kind,energy:e};
+ const base=mix(cell.a[0],cell.b[0])+cell.spread*e,seed=cell.seed;
+ const fly=cell.a[0]>130&&seed>.31?smooth(.10+seed*.08,.26+seed*.09,phase)*(1-smooth(.70+seed*.06,.95+seed*.045,phase)):0;
+ const lane=.29+.34*smooth(.43,.59,seed)+.37*smooth(.70,.83,seed),curl=(incoming?1:-1)*(.24+.46*(1-seed));
+ const front=Math.max(base,radius+(seed-.86)*56),r=base+(front-base)*fly*lane,angle=mix(cell.a[1],cell.b[1])+cell.twist*e+fly*(curl+.075*Math.sin(cell.a[1]*5+phase*6));
+ return {x:r*Math.cos(angle),y:r*Math.sin(angle),angle:angle+Math.PI/2+(seed-.5)*e*.95,
+ w:mix(cell.a[2],cell.b[2])*(1-.20*e)*(1-.48*fly),h:mix(cell.a[3],cell.b[3])*(1-.12*e)*(1+2.25*fly),
+ hue:(incoming?r<=radius:r>radius)?357:184,light:Math.min(1,(cell.kind===1&&cell.coord>fraction?.18:cell.strength)*(1+.5*e+.15*fly)*(1-.22*fly)),kind:cell.kind,energy:e,flight:fly};
 }

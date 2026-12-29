@@ -495,76 +495,23 @@ summary:hover { color:var(--a) }
 
 
 
-/* Core fusion. A browser-native transition in one inherited material coordinate.
-   No animation canvas, React frame updates, independent timers or screen-covering layer. */
-@property --flow-mode { syntax:"<number>"; inherits:true; initial-value:0 }
-.jarvis,.ultron {
- --flow-mode:0; --fusion-time:1130ms; --fusion-ease:cubic-bezier(.32,.03,.22,1);
- --fusion-energy:calc(4 * var(--flow-mode) * (1 - var(--flow-mode))); 
- --a:color-mix(in hsl increasing hue,#62f4ff,#ff7278 calc(var(--flow-mode)*100%));
- --b:color-mix(in hsl increasing hue,#1badff,#ff344b calc(var(--flow-mode)*100%));
- --dim:color-mix(in srgb,#a0bac9,#cfafb4 calc(var(--flow-mode)*100%));
- --glow:color-mix(in hsl increasing hue,#22ccff,#ff2d3d calc(var(--flow-mode)*100%));
- --round:calc(12px - 9px*var(--flow-mode) + 4px*var(--fusion-energy));
-}
+/* The root tracks the master clock without invalidating descendants every frame.
+   Actual component palettes change only when the material front reaches them. */
+@property --flow-mode { syntax:"<number>"; inherits:false; initial-value:0 }
+.jarvis,.ultron { --flow-mode:0; --fusion-time:1540ms; --fusion-ease:cubic-bezier(.35,.03,.25,1); }
 .ultron { --flow-mode:1 }
 .todo-page,.mini { transition:--flow-mode var(--fusion-time) var(--fusion-ease); }
-.dial { transition:none }
-.todo-page :is(button,input,select),.mini :is(button,input,select) { transition:none }
-.dial > .flow-reactor { animation:none; transform-origin:center center; transform:perspective(690px) rotateY(calc(13deg*var(--fusion-energy))) rotateX(calc(-5deg*var(--fusion-energy))) scale(calc(1 + .026*var(--fusion-energy))); }
-.dial .rotor,.ultron .dial .rotor { animation-direction:normal }
-.material-shell { transform-origin:160px 160px; transform:rotate(calc(8deg*var(--fusion-energy))) }
-.material-retract { opacity:calc(1 - var(--flow-mode)); transform:translateX(calc(-22px*var(--flow-mode))) }
-.material-face,.material-fin,.material-inner,.material-facet { transition:d var(--fusion-time) var(--fusion-ease) }
-.material-face { opacity:calc(.65 + .35*var(--flow-mode)) }
-.material-fin { fill:currentColor; fill-opacity:var(--flow-mode) }
-.material-inner,.material-ridge { opacity:calc(.6*var(--flow-mode)) }
-.material-facet { opacity:calc(.72*var(--flow-mode)) }
-.material-cells { transform-origin:308px 160px; transform:scaleY(calc(.055 + .945*var(--flow-mode))); opacity:calc(.5*var(--flow-mode) + .65*var(--fusion-energy)) }
-.material-pin { opacity:calc(1 - var(--flow-mode)); transform-origin:322px 160px; transform:scale(calc(1 - var(--flow-mode))) }
-.ultron .material-plate:not(.material-retract) .material-face { d:path("M304 92C308 94 312 98 315 103C318 127 318 193 315 217C312 222 308 226 304 228") }
-.ultron .material-plate:not(.material-retract) .material-fin { d:path("M310 126C308 128 305 131 304 134C303 146 303 174 304 186C306 189 308 192 310 194Z") }
-.ultron .material-plate:not(.material-retract) .material-inner { d:path("M249 118C252 119 254 122 255 124C257 140 257 180 255 196C253 199 252 201 249 202") }
-.ultron .material-plate:not(.material-retract) .material-facet { d:path("M304 92C308 94 312 98 315 103C318 127 318 193 315 217C312 222 308 226 304 228Z") }
-.material-outer-dash,.material-charge,.material-inner-dash { transition:stroke-dasharray var(--fusion-time) var(--fusion-ease) }
-.ultron .material-outer-dash { stroke-dasharray:42 18 42 18 }
-.ultron .material-charge { stroke-dasharray:11 1 }
-.ultron .material-inner-dash { stroke-dasharray:34 26 }
-.timer-section:after,.ultron .timer-section:after { transform:skewX(calc(-18deg*var(--flow-mode))) scaleX(calc(1 - .15*var(--flow-mode))); width:100%; justify-self:center }
-.target small:before,.today>small:before,.ultron .target small:before,.ultron .today>small:before { height:2px; transform:skewX(calc(-25deg*var(--flow-mode))) scaleY(calc(1 + 4*var(--flow-mode))); background:var(--a); box-shadow:0 0 9px var(--a) }
-.jarvis .settings,.jarvis .cue,.ultron .settings,.ultron .cue { background:color-mix(in srgb,#07151b,#16090c calc(var(--flow-mode)*100%)); }
-.jarvis .command-palette,.ultron .command-palette { background:color-mix(in srgb,#071319,#100608 calc(var(--flow-mode)*100%)); }
-.flow-logo .mark-jarvis { opacity:calc(1 - var(--flow-mode)); transform:rotate(calc(24deg*var(--flow-mode))); transform-origin:center }
-.flow-logo .mark-ultron { opacity:var(--flow-mode); transform:rotate(calc(-24deg*(1 - var(--flow-mode)))); transform-origin:center }
-.modes button:first-child { --fusion-selected:calc(1 - var(--flow-mode)) }
-.modes button:last-child { --fusion-selected:var(--flow-mode) }
-.modes button:is([aria-pressed=true],[aria-pressed=false]) {
- background:color-mix(in srgb,var(--glow) calc(16%*var(--fusion-selected)),transparent);
- border-color:color-mix(in srgb,var(--glow) calc(54%*var(--fusion-selected)),transparent);
- color:color-mix(in srgb,var(--dim),var(--a) calc(100%*var(--fusion-selected)));
- box-shadow:inset 0 0 13px color-mix(in srgb,var(--glow) calc(24%*var(--fusion-selected)),transparent);
-}
-/* The actual material boundaries of the dashboard energize with the same value. */
-.top-row,.queue,.mission-log,.orbit-tools { border-color:color-mix(in srgb,var(--glow) calc(24% + 18%*var(--fusion-energy)),transparent) }
-@media(prefers-reduced-motion:reduce){
- .todo-page,.mini,.material-face,.material-fin,.material-inner,.material-facet,.material-outer-dash,.material-charge,.material-inner-dash { transition:none!important }
- .flow-reactor { transform:none!important }
-}
-
-
-/* A viscous sleeve deforms with the same native material value, without a
-   per-cell clock, canvas, displacement filter or independent animation. */
-.material-face,.material-fin,.material-inner,.material-facet { stroke-linecap:round; stroke-linejoin:round; }
-.material-shell { transform:rotate(calc(12deg*var(--fusion-energy))) }
-.material-retract { transform:translateX(calc(-22px*var(--flow-mode))) rotate(calc(-7deg*var(--fusion-energy))); transform-origin:304px 160px; }
-.liquid-seams { transform-origin:160px 160px; transform:rotate(calc(22deg*var(--fusion-energy))) scale(calc(1 + .035*var(--fusion-energy))); opacity:calc(.87*var(--fusion-energy)); }
-.material-cells { transform:scaleY(calc(.055 + .945*var(--flow-mode) + .36*var(--fusion-energy))); opacity:calc(.5*var(--flow-mode) + .55*var(--fusion-energy)) }
-.timer-button,.add-button { background:linear-gradient(calc(115deg + 42deg*var(--fusion-energy)),var(--a),var(--b)) }
-.dial > .flow-reactor { transform:perspective(690px) rotateY(calc(10deg*var(--fusion-energy))) rotateX(calc(-6deg*var(--fusion-energy))) scaleX(calc(1 + .027*var(--fusion-energy))) scaleY(calc(1 - .018*var(--fusion-energy))) }
-@media(prefers-reduced-motion:reduce){.liquid-seams { display:none }}
-
-
-
+.dial,.todo-page :is(button,input,select),.mini :is(button,input,select) { transition:none }
+.timer-section:after,.ultron .timer-section:after { width:100%;justify-self:center;transform:skewX(0deg) scaleX(1);transition:transform 260ms ease-out; }
+.todo-page[data-wave-ink=red] .timer-section:after { transform:skewX(-18deg) scaleX(.85) }
+.target small:before,.today>small:before,.ultron .target small:before,.ultron .today>small:before { height:2px;transform:skewX(0deg) scaleY(1);background:var(--a);box-shadow:0 0 9px var(--a);transition:transform 240ms ease-out }
+[data-wave-ink=red]>.target small:before,.today[data-wave-ink=red]>small:before {transform:skewX(-25deg) scaleY(5)}
+.flow-logo .mark-jarvis,.flow-logo .mark-ultron {transform-origin:center;transition:transform 230ms ease-out,opacity 230ms ease-out}
+.flow-logo .mark-ultron {opacity:0;transform:rotate(-24deg)}
+.top-row[data-wave-ink=red] .mark-jarvis {opacity:0;transform:rotate(24deg)}
+.top-row[data-wave-ink=red] .mark-ultron {opacity:1;transform:rotate(0deg)}
+@media(prefers-reduced-motion:reduce){.todo-page,.mini{transition:none!important}}
+ 
 /* Persistent nanomachine core: the original dial is built from the cells. */
 .jarvis,.ultron { --fusion-time:1460ms; --fusion-ease:cubic-bezier(.35,.03,.25,1); }
 .dial > .nanite-reactor { width:100%; aspect-ratio:1; margin:0; display:block; pointer-events:none; }
@@ -572,13 +519,58 @@ summary:hover { color:var(--a) }
 .nanite-reactor canvas[hidden] { display:none }
 .dial .readout { z-index:1; }
 .jarvis .dial,.ultron .dial { background:radial-gradient(circle,#000 27%,color-mix(in srgb,var(--glow) 12%,transparent) 50%,transparent 70%); }
-@supports (background-clip:text) {
- .todo-page,.mini {
-   --type-front:calc(-16% + 132%*var(--flow-mode));
-   --type-wave:linear-gradient(90deg,#ff7278 calc(var(--type-front) - 16%),var(--a) var(--type-front),#62f4ff calc(var(--type-front) + 16%));
- }
- .timer-heading,.target small,.today>small,.timer-config summary span,.progress-labels span:last-child,.mission-log summary span:first-child {
-   background-image:var(--type-wave); background-clip:text; color:transparent;
- }
+/* Keyboard command link: native dialog, local preferences, responsive layout. */
+.keyboard-guide { width:min(470px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); color:inherit; background:color-mix(in srgb,var(--glow) 5%,#05070b); border:1px solid var(--line); border-radius:var(--round); padding:0; overflow:auto; box-shadow:0 14px 70px #000c; }
+.keyboard-guide::backdrop { background:#000b; }
+.keyboard-shell { padding:20px; }
+.keyboard-shell header { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.keyboard-shell header small { color:var(--a); letter-spacing:.13em; font:600 11px Consolas,monospace; }
+.keyboard-shell h2 { margin:8px 0 16px; font-size:20px; }
+.keyboard-shell header button { min-width:36px; height:36px; background:transparent; border:1px solid var(--line); color:var(--a); font-size:22px; }
+.keyboard-options { display:grid; gap:12px; margin:0 0 18px; padding:10px; border:1px solid var(--line); border-radius:var(--round); }
+.keyboard-options label { display:flex; align-items:center; gap:9px; font-size:13px; }
+.keyboard-options input[type=checkbox] { accent-color:var(--a); width:18px; height:18px; min-width:18px; }
+.keyboard-shell dl { margin:0; }
+.keyboard-shell dl>div { display:grid; grid-template-columns:minmax(104px, 39%) 1fr; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); }
+.keyboard-shell dt { margin:0; }
+.keyboard-shell kbd { border:1px solid var(--line); color:var(--a); border-radius:5px; padding:4px 6px; font:600 11px Consolas,monospace; display:inline-block; }
+.keyboard-shell dd { margin:0; font-size:12px; }
+.keyboard-shell p { color:var(--dim); font-size:12px; line-height:1.6; margin:14px 0 0; }
+.keyboard-help { color:var(--dim); border:1px solid var(--line); background:transparent; padding:8px 10px; font-size:12px; }
+
+/* Static, directional ink: the gradient radius is updated only on labels
+   actually being crossed, while the GPU uses the same master clock. */
+.task-item,.task-text,.subtask-item { transition:none }
+.todo-page,.mini { --wave-span:1000px; --wave-origin-x:50%; --wave-origin-y:50%; --wave-in:#62f4ff;--wave-out:#ff7278; }
+.todo-page[data-wave-direction=ultron],.mini[data-wave-direction=ultron],.todo-page.ultron:not([data-wave-direction]),.mini.ultron:not([data-wave-direction]) { --wave-in:#ff7278;--wave-out:#62f4ff }
+.mini {position:relative;overflow:hidden;isolation:isolate}
+.todo-page :is(.timer-heading,.target small,.today>small,.timer-config summary span,.progress-labels span:last-child,.mission-log summary span:first-child),.mini .timer-heading {
+ background-image:radial-gradient(circle at var(--local-wave-x,50%) var(--local-wave-y,50%),var(--wave-in) 0px,var(--wave-in) var(--local-wave-radius,0px),var(--wave-out) var(--local-wave-radius,0px),var(--wave-out) 100%);
+ background-clip:text;color:transparent;
 }
-@media(prefers-reduced-motion:reduce){.timer-heading,.target small,.today>small,.timer-config summary span,.progress-labels span:last-child,.mission-log summary span:first-child { background:none; color:var(--a); }}
+.todo-page :is(.timer-button,.add-button),.mini .timer-button {
+ background:radial-gradient(circle at var(--local-wave-x,50%) var(--local-wave-y,50%),var(--wave-in) 0px,var(--wave-in) var(--local-wave-radius,0px),var(--wave-out) var(--local-wave-radius,0px),var(--wave-out) 100%);
+}
+@media(prefers-reduced-motion:reduce){
+ .todo-page::after,.mini::after {display:none}
+ .todo-page :is(.timer-heading,.target small,.today>small,.timer-config summary span,.progress-labels span:last-child,.mission-log summary span:first-child),.mini .timer-heading {background:none;color:var(--a)}
+}
+
+/* Actual reactor cell field, not an extra ring or independent overlay. */
+.dial>.nanite-reactor {position:relative;overflow:visible}
+.dial>.nanite-reactor canvas {position:absolute;left:var(--field-left,0px);top:var(--field-top,0px);width:var(--field-width,100%);height:var(--field-height,100%);pointer-events:none;max-width:none;}
+.dial>.nanite-reactor canvas[hidden] {display:none}
+.todo-page,.mini {--fusion-time:1540ms}
+
+/* Once a cell front crosses a particular control, its material changes.
+   Static endpoint colours avoid expensive continuous colour interpolation. */
+.todo-page[data-wave-ink=cyan],.mini[data-wave-ink=cyan],.todo-page [data-wave-ink=cyan],.mini [data-wave-ink=cyan] {
+ --ink-mode:0;--rgb:34,204,255;--a:#62f4ff;--b:#1badff;--glow:#22ccff;--dim:#a0bac9;
+ --panel:rgba(34,204,255,.055);--line:rgba(34,204,255,.24);--round:12px;
+}
+.todo-page[data-wave-ink=red],.mini[data-wave-ink=red],.todo-page [data-wave-ink=red],.mini [data-wave-ink=red] {
+ --ink-mode:1;--rgb:255,45,61;--a:#ff7278;--b:#ff344b;--glow:#ff2d3d;--dim:#cfafb4;
+ --panel:rgba(255,45,61,.055);--line:rgba(255,45,61,.24);--round:3px;
+}
+.todo-page[data-wave-moving=false] :is(.timer-heading,.target small,.today>small,.timer-config summary span,.progress-labels span:last-child,.mission-log summary span:first-child),.mini[data-wave-moving=false] .timer-heading {background:none;color:var(--a)}
+.todo-page[data-wave-moving=false] :is(.timer-button,.add-button),.mini[data-wave-moving=false] .timer-button {background:linear-gradient(115deg,var(--a),var(--b))}
