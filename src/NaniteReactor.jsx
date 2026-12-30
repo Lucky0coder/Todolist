@@ -32,7 +32,7 @@ export default function NaniteReactor({fraction,ultron,pulseSignal}){
     const running=node.closest('[data-running=true]')!==null;
     angle=(angle+dt*(running?.26:.15)*(1-2*p)+Math.PI*2)%(Math.PI*2);
    }
-   const signal=!reduced.matches&&!view.document.hidden&&root.classList.contains("focus-view")&&pulseSignal?pulseSignal.current:silent.current;
+   const signal=!view.document.hidden&&root.classList.contains("focus-view")&&pulseSignal?pulseSignal.current:silent.current;
    renderer.draw(p,Math.max(0,Math.min(1,latest.current)),radius,incoming,q,wave,angle,signal,sweepCut(p,wave.coreStart??.15));
    node.dataset.pulseLevel=signal.level.toFixed(3);
    node.dataset.ambientAngle=angle.toFixed(4);
@@ -69,13 +69,13 @@ export default function NaniteReactor({fraction,ultron,pulseSignal}){
    draw(p,radius,incoming,q);settled={p,radius,incoming,q};node.dataset.flowPosition=p.toFixed(4);node.dataset.waveRadius=(radius/wave.unit).toFixed(1);
   };
   const idle=()=>{
-   if(disposed||reduced.matches||!visible||view.document.hidden||!settled)return;
+   if(disposed||!visible||view.document.hidden||!settled)return;
    idleTimer=view.setTimeout(()=>{idleTimer=0;if(!raf&&!disposed)raf=view.requestAnimationFrame(()=>{
      raf=0;if(disposed)return;
      if(clock&&clock.playState==="running"){tick();return}
-     if(visible&&!view.document.hidden&&settled){const {p,radius,incoming,q}=settled;draw(p,radius,incoming,q)}
+     if(visible&&!view.document.hidden&&settled&&(!reduced.matches||pulseSignal?.current.active||Number(node.dataset.pulseLevel)>0)){const {p,radius,incoming,q}=settled;draw(p,radius,incoming,q)}
      idle();
-   })},renderer.name==="canvas2d"?80:40);
+   })},reduced.matches?100:renderer.name==="canvas2d"?65:32);
   };
   const tick=()=>{raf=0;paint();if(clock&&clock.playState==="running")raf=view.requestAnimationFrame(tick);else if(!clock||clock.playState!=="paused")idle()};
   const schedule=()=>{view.clearTimeout(idleTimer);idleTimer=0;if(!raf&&!disposed)raf=view.requestAnimationFrame(tick)};

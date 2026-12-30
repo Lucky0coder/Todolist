@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState} from "react";
 
-const zero=signal=>{signal.current.level=0;signal.current.bands.fill(0)};
+const zero=signal=>{signal.current.level=0;signal.current.bands.fill(0);signal.current.active=false};
 export default function FocusPulseControls({signal,enabled=true}){
- const [state,setState]=useState("off"),[note,setNote]=useState("");
- const generation=useRef(0),resources=useRef(null),mounted=useRef(true);
+ const [state,setState]=useState("off"),[note,setNote]=useState(""),[receiving,setReceiving]=useState(false);
+ const generation=useRef(0),resources=useRef(null),mounted=useRef(true),meter=useRef(null);
  const release=(resource)=>{
   if(!resource)return;
   cancelAnimationFrame(resource.raf);
@@ -12,11 +12,11 @@ export default function FocusPulseControls({signal,enabled=true}){
  };
  function stop(message=""){
   generation.current++;release(resources.current);resources.current=null;zero(signal);
-  if(mounted.current){setState("off");setNote(message)}
+  if(mounted.current){setState("off");setNote(message);setReceiving(false)}
  }
  useEffect(()=>{
   mounted.current=true;
-  const hidden=()=>{if(document.hidden)stop("Audio paused while away.")};
+  const hidden=()=>{const r=resources.current;if(document.hidden&&r?.kind==="mic"&&r.connected)stop("Microphone paused while away.");else if(!document.hidden&&r?.connected&&r.context?.state!=="running")r.context.resume().catch(()=>{})};
   document.addEventListener("visibilitychange",hidden);
   return ()=>{mounted.current=false;document.removeEventListener("visibilitychange",hidden);stop()};
  },[]);
@@ -24,8 +24,8 @@ export default function FocusPulseControls({signal,enabled=true}){
  async function start(kind){
   if(!enabled)return;
   stop();const request=++generation.current;
-  setState("pending");setNote(kind==="computer"?"Select a sharing source with audio.":"Allow microphone access.");
-  let resource={stream:null,context:null,raf:0};
+  setState("pending");setNote(kind==="computer"?"Choose an entire screen or tab and enable Share audio.":"Allow microphone access.");
+  let resource={stream:null,context:null,raf:0,kind,connected:false};
   resources.current=resource;
   try{
    const media=navigator.mediaDevices;
@@ -34,35 +34,35 @@ export default function FocusPulseControls({signal,enabled=true}){
    const Context=window.AudioContext||window.webkitAudioContext;
    if(!Context)throw new Error("Audio analysis is not supported in this browser.");
    resource.context=new Context();
-   const ready=resource.context.resume().catch(()=>{});
-   const stream=kind==="computer"?await media.getDisplayMedia({video:true,audio:{suppressLocalAudioPlayback:false},systemAudio:"include"}):await media.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+   resource.context.resume().catch(()=>{});
+   const stream=kind==="computer"?await media.getDisplayMedia({video:true,audio:{suppressLocalAudioPlayback:false},systemAudio:"include"}):await media.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
    resource.stream=stream;
    if(!mounted.current||request!==generation.current){release(resource);return}
-   stream.getVideoTracks().forEach(track=>track.stop());
+   // Keep permitted companion video track alive for Chromium system audio; never read, display, record or transmit video.
    const track=stream.getAudioTracks()[0];
-   if(!track||track.readyState==="ended"){stop("No audio was shared. Choose a source with audio.");return}
-   await ready;
+   if(!track||track.readyState==="ended"){stop("No audio was shared. Enable Share audio when selecting the source.");return}
+   resource.context.resume().catch(()=>{});
    if(!mounted.current||request!==generation.current){release(resource);return}
    const ctx=resource.context,src=ctx.createMediaStreamSource(new MediaStream([track])),filter=ctx.createBiquadFilter(),analyser=ctx.createAnalyser();
-   filter.type="highpass";filter.frequency.value=75;src.connect(filter).connect(analyser);
-   analyser.fftSize=2048;analyser.smoothingTimeConstant=.68;
+   filter.type="highpass";filter.frequency.value=38;src.connect(filter).connect(analyser);
+   analyser.fftSize=2048;analyser.smoothingTimeConstant=.55;
    const pcm=new Float32Array(analyser.fftSize),freq=new Uint8Array(analyser.frequencyBinCount);
-   track.onended=()=>{if(request===generation.current)stop("Audio disconnected.")};
-   setState(kind);setNote("");
-   function frame(){
+   stream.getTracks().forEach(t=>{t.onended=()=>{if(request===generation.current)stop("Audio disconnected.")}});
+   resource.connected=true;signal.current.active=true;setState(kind);setNote("");let lastStatus=0,lastReceiving=false;
+   function frame(now=performance.now()){
     if(!mounted.current||request!==generation.current)return;
     analyser.getFloatTimeDomainData(pcm);analyser.getByteFrequencyData(freq);
     let sum=0;for(const x of pcm)sum+=x*x;
-    const rms=Math.sqrt(sum/pcm.length),level=Math.min(1,Math.sqrt(Math.max(0,rms-.004)*10));
-    const data=signal.current;data.level+=(level-data.level)*(level>data.level?.46:.13);
+    const rms=Math.sqrt(sum/pcm.length),level=Math.min(1,Math.sqrt(Math.max(0,rms-.0007)*18));
+    const data=signal.current;data.level+=(level-data.level)*(level>data.level?.60:.17);
     for(let i=0;i<12;i++){
-      const lo=Math.max(1,Math.round(80*Math.pow(44,i/12)*analyser.fftSize/ctx.sampleRate));
-      const hi=Math.min(freq.length-1,Math.max(lo+1,Math.round(80*Math.pow(44,(i+1)/12)*analyser.fftSize/ctx.sampleRate)));
+      const lo=Math.max(1,Math.round(40*Math.pow(100,i/12)*analyser.fftSize/ctx.sampleRate));
+      const hi=Math.min(freq.length-1,Math.max(lo+1,Math.round(40*Math.pow(100,(i+1)/12)*analyser.fftSize/ctx.sampleRate)));
       let peak=0;for(let j=lo;j<=hi;j++)peak=Math.max(peak,freq[j]);
       const target=peak/255*data.level;
-      data.bands[i]+=(target-data.bands[i])*.34;
+      data.bands[i]+=(target-data.bands[i])*.46;
     }
-    resource.raf=requestAnimationFrame(frame);
+    if(meter.current)meter.current.style.setProperty("--audio-level",String(data.level));if(now-lastStatus>450){lastStatus=now;const audible=data.level>.035;if(audible!==lastReceiving){lastReceiving=audible;setReceiving(audible)}setNote(ctx.state!=="running"?"Audio suspended. Tap Resume audio.":track.muted?"Source muted. Check shared audio.":"")}resource.raf=requestAnimationFrame(frame);
    }
    frame();
   }catch(error){
@@ -72,12 +72,12 @@ export default function FocusPulseControls({signal,enabled=true}){
  }
  const active=state==="mic"||state==="computer";
  return <div className="focus-audio" aria-label="Reactor audio controls">
-  <span className="focus-audio-status" role="status"><i data-live={active}/>{state==="pending"?"Awaiting permission":active?(state==="mic"?"Microphone active":"Computer audio active"):"Pulse audio off"}</span>
+  <span className="focus-audio-status" role="status"><i data-live={active}/>{state==="pending"?"Awaiting permission":active?(state==="mic"?"Microphone active":"Computer audio active"):"Pulse audio off"}{active&&<span className="pulse-signal-label">{receiving?" · Signal":" · Listening"}</span>}</span>
   <div className="focus-audio-buttons">
    <button type="button" aria-pressed={state==="mic"} disabled={state==="pending"} onClick={()=>state==="mic"?stop():start("mic")}>Microphone</button>
    <button type="button" aria-pressed={state==="computer"} disabled={state==="pending"||!navigator.mediaDevices?.getDisplayMedia} title={!navigator.mediaDevices?.getDisplayMedia?"Computer audio is not available on this browser":undefined} onClick={()=>state==="computer"?stop():start("computer")}>Computer audio</button>
-   {(active||state==="pending")&&<button type="button" onClick={()=>stop()}>Stop</button>}
+   {(active||state==="pending")&&<button type="button" onClick={()=>stop()}>Stop</button>}{active&&note.includes("suspended")&&<button type="button" onClick={()=>resources.current?.context?.resume().catch(()=>{})}>Resume audio</button>}
   </div>
-  {note&&<small role="status">{note}</small>}
+  {active&&<span className="pulse-signal-meter" ref={meter} aria-hidden="true"><i/></span>}{note&&<small role="status">{note}</small>}{active&&!receiving&&!note&&<small>{state==="computer"?"Play sound in the shared source. Sharing stops when you exit Focus or press Stop.":"Speak or play sound near the microphone."}</small>}
  </div>
 }

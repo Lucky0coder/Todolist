@@ -888,3 +888,8 @@ html.focus-layout-transition::view-transition{pointer-events:none}
 .todo-page .modes button:not([aria-pressed=true]):hover,.mini .modes button:not([aria-pressed=true]):hover{background:var(--panel)}
 
 .todo-page:not(.focus-view)[data-wave-moving=true] :is(.station,.today,.queue,.mission-log,.top-row){will-change:transform}
+
+/* Focus audio signal meter, without a second orb. */
+.pulse-signal-label{font-size:9px;letter-spacing:.08em}
+.pulse-signal-meter{width:42px;height:3px;background:var(--line);border-radius:9px;overflow:hidden;display:block}
+.pulse-signal-meter i{display:block;height:100%;width:100%;background:var(--a);transform-origin:left;transform:scaleX(var(--audio-level,0));border-radius:9px}
