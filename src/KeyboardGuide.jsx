@@ -1,5 +1,5 @@
 import {useEffect,useRef} from "react";
-const keys=[["Tab / M","Switch J.A.R.V.I.S. / Ultron"],["J / U","Choose J.A.R.V.I.S. / Ultron"],["T / Space","Start, pause or resume timer"],["F","Toggle focus view"],["N","Focus the new task field"],["P","Open Pulse"],["L","Open mission log"],["Ctrl / Cmd + K","Command palette"],["?","Keyboard shortcut guide"],["Shift + Tab","Normal backward keyboard navigation"],["Esc","Close dialogs / exit focus view"]];
+const keys=[["Tab / M","Switch J.A.R.V.I.S. / Ultron"],["J / U","Choose J.A.R.V.I.S. / Ultron"],["T / Space","Start, pause or resume timer"],["F","Toggle focus view"],["N","Focus the new task field"],["P","Focus audio controls"],["L","Open mission log"],["Ctrl / Cmd + K","Command palette"],["?","Keyboard shortcut guide"],["Shift + Tab","Normal backward keyboard navigation"],["Esc","Close dialogs / exit focus view"]];
 export default function KeyboardGuide({enabled,tabMode,onEnabled,onTab,onClose}){
  const ref=useRef(null);
  useEffect(()=>{const d=ref.current;d.showModal();return()=>{if(d.open)d.close()}},[]);

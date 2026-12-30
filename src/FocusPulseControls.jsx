@@ -71,7 +71,7 @@ export default function FocusPulseControls({signal,enabled=true}){
   }
  }
  const active=state==="mic"||state==="computer";
- return <div className="focus-audio" aria-label="Reactor audio controls">
+ return <div className="focus-audio" data-state={state} aria-label="Reactor audio controls">
   <span className="focus-audio-status" role="status"><i data-live={active}/>{state==="pending"?"Awaiting permission":active?(state==="mic"?"Microphone active":"Computer audio active"):"Pulse audio off"}{active&&<span className="pulse-signal-label">{receiving?" · Signal":" · Listening"}</span>}</span>
   <div className="focus-audio-buttons">
    <button type="button" aria-pressed={state==="mic"} disabled={state==="pending"} onClick={()=>state==="mic"?stop():start("mic")}>Microphone</button>

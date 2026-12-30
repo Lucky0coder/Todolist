@@ -1,4 +1,4 @@
-import PulseDialog from "./PulseDialog";
+
 import FocusPulseControls from "./FocusPulseControls";
 import { GoalPicker, ThoughtPad, Rest, MissionHistory } from "./Missions";
 import { createPortal, flushSync } from "react-dom";
@@ -196,7 +196,7 @@ function VoiceCheck({ running, remaining, reset, ultron, focusDuration, event, o
 function App() {
   const [taskText, setTaskText] = useState("");
   const [taskDue, setTaskDue] = useState("");
-  const [pulseOpen,setPulseOpen] = useState(false);
+  const [nativeFull,setNativeFull]=useState(()=>Boolean(document.fullscreenElement));
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [guideOpen,setGuideOpen]=useState(false);
   const [keyboardEnabled,setKeyboardEnabled]=useState(()=>read("orbit-keyboard-enabled",true));
@@ -205,7 +205,7 @@ function App() {
   const [booting,setBooting]=useState(true),[powerState,setPowerState]=useState("on");
   useEffect(()=>{if(!booting)return;const t=setTimeout(()=>setBooting(false),700);return()=>clearTimeout(t)},[booting]);
   useEffect(()=>{if(powerState!=="closing")return;const t=setTimeout(()=>setPowerState("off"),680);return()=>clearTimeout(t)},[powerState]);
-  const powerDown=()=>{setPulseOpen(false);setBooting(false);setPowerState("closing")};
+  const powerDown=()=>{setBooting(false);setPowerState("closing")};
   const wakeOrbit=()=>{setPowerState("on");setBooting(true)};
   const focusAudio=useRef({level:0,bands:new Float32Array(12)});
   const focusBusy=useRef(false),focusCurrent=useRef(false),focusAnimation=useRef(null),focusDesired=useRef(false);
@@ -302,9 +302,9 @@ function App() {
     }
   };
   useEffect(() => {
-    const leave=()=>{if(focusCurrent.current&&!focusBusy.current)animateFocusLayout(false)};
-    const onFull=()=>{if(!document.fullscreenElement)leave()};
-    const onKey=e=>{if(e.key==="Escape"&&!document.fullscreenElement)leave()};
+    const leave=()=>{if(focusCurrent.current&&!focusBusy.current){focusDesired.current=false;animateFocusLayout(false)}};
+    const onFull=()=>setNativeFull(Boolean(document.fullscreenElement));
+    const onKey=e=>{if(e.key==="Escape"&&!e.defaultPrevented&&!document.fullscreenElement&&!document.querySelector(".focus-audio[data-state=pending],dialog[open]"))leave()};
     document.addEventListener("fullscreenchange",onFull);
     window.addEventListener("keydown",onKey);
     return ()=>{document.removeEventListener("fullscreenchange",onFull);window.removeEventListener("keydown",onKey);focusAnimation.current?.skipTransition();document.documentElement.classList.remove("focus-layout-transition")};
@@ -600,16 +600,17 @@ function App() {
     if(focusView)await toggleFocusView();
     requestAnimationFrame(()=>document.querySelector(".add-row input")?.focus());
   };
+  const focusPulse=async()=>{if(!focusCurrent.current)await toggleFocusView();requestAnimationFrame(()=>document.querySelector(".focus-audio button")?.focus())};
   useOrbitShortcuts({
     palette:()=>setPaletteOpen(v=>!v),guide:()=>setGuideOpen(true),
     mode:()=>setUltron(v=>!v),jarvis:()=>switchMode(false),ultron:()=>switchMode(true),
     timer:isRunning?pauseTimer:startTimer,focus:toggleFocusView,newTask:focusNewTask,
-    pulse:()=>focusView?document.querySelector(".focus-audio button")?.focus():setPulseOpen(true),log:openLog
+    pulse:focusPulse,log:openLog
   },keyboardEnabled,keyboardTab);
   const commandActions = [
     {id:"keyboard-guide",label:"Keyboard shortcuts & preferences",subtitle:"? · Configure the control link",keywords:"tab keyboard hotkeys",run:()=>setGuideOpen(true)},
     {id:"switch-mode",label:"Switch interface mode",subtitle:"Tab / M",run:()=>setUltron(v=>!v)},
-    {id:"pulse",label:"Open Pulse audio visualizer",subtitle:"P · Local microphone or computer audio",keywords:"sound motion",run:()=>focusView?document.querySelector(".focus-audio button")?.focus():setPulseOpen(true)},
+    {id:"pulse",label:"Focus audio controls",subtitle:"P · Local microphone or computer audio",keywords:"sound motion",run:focusPulse},
     {id:"timer",label:isRunning?"Pause timer":paused?"Resume timer":"Start focus timer",subtitle:"T / Space · Focus controls",keywords:"start pause resume countdown",run:isRunning?pauseTimer:startTimer},
     {id:"reset",label:"Reset focus timer",subtitle:"Return to full focus duration",run:resetTimer},
     {id:"jarvis",label:"Switch to J.A.R.V.I.S.",subtitle:"Cyan interface",keywords:"jarvis blue mode",run:()=>switchMode(false)},
@@ -802,22 +803,18 @@ function App() {
             <span className="brand-lockup">ORBIT<small>FOCUS SYSTEM</small></span>
           </h1>
           <p className="today-date">{today}</p>
-          <button className="pulse-toggle" aria-haspopup="dialog" aria-label="Open Pulse audio visualizer" onClick={()=>setPulseOpen(true)}>
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M2 8v2M5.5 5v8M9 2v14M12.5 6v6M16 8v2"/></svg><span className="sweep-label">Pulse</span>
-          </button>
           <button type="button" className="command-toggle" aria-label="Open command palette" onClick={()=>setPaletteOpen(true)}><span className="sweep-label">Commands</span><kbd>Ctrl K</kbd></button>
           <VoiceCheck ultron={ultron} running={isRunning && phase === "Focus" && remaining > 0} remaining={remaining} reset={!locked} focusDuration={durations.Focus} event={voiceEvent} operational={powerState==="on"} />
           {modes}
           <button className="orbit-power" type="button" onClick={powerDown} aria-label="Power down Orbit"><span className="sweep-label">Power down</span></button>
         </header>
-        {pulseOpen && !focusView && <PulseDialog phase={phase} clock={clock} onClose={()=>setPulseOpen(false)}/>}
         {storageError && <p role="alert">Storage unavailable. Changes may not persist.</p>}
         <div className="workspace">
         {focusView && <header className="focus-header">
           <div className="focus-brand"><span>ORBIT</span><small>IMMERSIVE FOCUS</small></div>
           <div className="focus-header-status"><i aria-hidden="true"/>{isRunning?"Session active":paused?"Session paused":"Ready"}<span>{phase}</span></div>
           {modes}
-          <div className="focus-exit-hint"><kbd>F</kbd> Exit view</div><button className="orbit-power" type="button" onClick={powerDown} aria-label="Power down Orbit"><span className="sweep-label">Power down</span></button>
+          <div className="focus-exit-hint">{!nativeFull&&document.fullscreenEnabled?<button className="focus-fullscreen" type="button" onClick={()=>document.documentElement.requestFullscreen?.().catch(()=>{})}>Fullscreen</button>:<><kbd>F</kbd> Exit view</>}</div><button className="orbit-power" type="button" onClick={powerDown} aria-label="Power down Orbit"><span className="sweep-label">Power down</span></button>
         </header>}
         {review && <Rest session={review} decide={decide} change={patch=>changeSession(reviewIndex,patch)}/>}
         <section className="timer-section" id="timer" aria-label="Focus timer" data-running={isRunning}>
