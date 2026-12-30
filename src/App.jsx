@@ -610,7 +610,7 @@ function App() {
   const commandActions = [
     {id:"keyboard-guide",label:"Keyboard shortcuts & preferences",subtitle:"? · Configure the control link",keywords:"tab keyboard hotkeys",run:()=>setGuideOpen(true)},
     {id:"switch-mode",label:"Switch interface mode",subtitle:"Tab / M",run:()=>setUltron(v=>!v)},
-    {id:"pulse",label:"Focus audio controls",subtitle:"P · Local microphone or computer audio",keywords:"sound motion",run:focusPulse},
+    {id:"pulse",label:"Focus audio controls",subtitle:"P · Computer audio visualiser",keywords:"sound motion",run:focusPulse},
     {id:"timer",label:isRunning?"Pause timer":paused?"Resume timer":"Start focus timer",subtitle:"T / Space · Focus controls",keywords:"start pause resume countdown",run:isRunning?pauseTimer:startTimer},
     {id:"reset",label:"Reset focus timer",subtitle:"Return to full focus duration",run:resetTimer},
     {id:"jarvis",label:"Switch to J.A.R.V.I.S.",subtitle:"Cyan interface",keywords:"jarvis blue mode",run:()=>switchMode(false)},

@@ -894,5 +894,3 @@ html.focus-layout-transition::view-transition{pointer-events:none}
 .pulse-signal-meter{width:42px;height:3px;background:var(--line);border-radius:9px;overflow:hidden;display:block}
 .pulse-signal-meter i{display:block;height:100%;width:100%;background:var(--a);transform-origin:left;transform:scaleX(var(--audio-level,0));border-radius:9px}
 .focus-fullscreen{font-size:11px;white-space:nowrap;padding:5px 9px}
-
-.orbit-meter-pair{display:flex;flex-basis:100%;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}.orbit-meter-pair input{width:min(200px,100%);font:12px Consolas,monospace;min-height:32px;padding:6px 8px}.orbit-meter-pair button{min-height:32px;padding:5px 9px;font-size:11px}
