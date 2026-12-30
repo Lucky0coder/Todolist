@@ -1,10 +1,10 @@
 import {useLayoutEffect,useRef} from "react";
 import {cells} from "./naniteGeometry";
-import {measureShockwave} from "./shockwaveGeometry";
+import {measureShockwave,sweepCut} from "./shockwaveGeometry";
 import {createWebGLRenderer,createCanvasRenderer} from "./naniteRenderer";
 
-export default function NaniteReactor({fraction,ultron}){
- const host=useRef(null),gpu=useRef(null),cpu=useRef(null),api=useRef(null),latest=useRef(fraction);
+export default function NaniteReactor({fraction,ultron,pulseSignal}){
+ const host=useRef(null),gpu=useRef(null),cpu=useRef(null),api=useRef(null),latest=useRef(fraction),silent=useRef({level:0,bands:new Float32Array(12)});
  latest.current=fraction;
  useLayoutEffect(()=>{
   const node=host.current,root=node?.closest(".todo-page,.mini"),view=node?.ownerDocument.defaultView;
@@ -18,14 +18,25 @@ export default function NaniteReactor({fraction,ultron}){
   if(renderer){canvas=gpu.current;gpu.current.hidden=false;cpu.current.hidden=true;node.dataset.renderer=renderer.name}
   else useFallback();
   node.dataset.particles=String(cells.length);
-  let raf=0,layoutRaf=0,clock=null,from=0,to=0,disposed=false,wave={span:1000,unit:1,x:175,y:175,width:350,height:350,targets:[],labels:[]};
-  root.dataset.waveDirection=root.classList.contains("ultron")?"ultron":"jarvis";
+  let raf=0,layoutRaf=0,idleTimer=0,angle=0,lastTime=view.performance.now(),visible=true,settled=null,clock=null,from=0,to=0,disposed=false,wave={span:1000,unit:1,x:175,y:175,width:350,height:350,targets:[],labels:[]};
+  root.dataset.waveDirection=root.classList.contains("ultron")?"ultron":"jarvis";root.dataset.sweepDirection=root.dataset.waveDirection;
   const readMode=()=>Math.max(0,Math.min(1,Number(view.getComputedStyle(root).getPropertyValue("--flow-mode"))||0));
   const sync=()=>{
    clock=root.getAnimations().find(x=>x.transitionProperty==="--flow-mode")||null;
-   if(clock){const f=clock.effect.getKeyframes();from=Number(f[0]["--flow-mode"]);to=Number(f.at(-1)["--flow-mode"]);if(!Number.isFinite(from)||!Number.isFinite(to))clock=null;else if(from<.002||from>.998)root.dataset.waveDirection=to>from?"ultron":"jarvis";}
+   if(clock){const f=clock.effect.getKeyframes();from=Number(f[0]["--flow-mode"]);to=Number(f.at(-1)["--flow-mode"]);if(!Number.isFinite(from)||!Number.isFinite(to))clock=null;else {root.dataset.sweepDirection=to>from?"ultron":"jarvis";if(from<.002||from>.998)root.dataset.waveDirection=to>from?"ultron":"jarvis";}}
   };
-  const reduced=view.matchMedia("(prefers-reduced-motion: reduce)"),flashes=new WeakMap();
+  const reduced=view.matchMedia("(prefers-reduced-motion: reduce)");
+  const draw=(p,radius,incoming,q)=>{
+   const now=view.performance.now(),dt=Math.min(.12,Math.max(0,(now-lastTime)/1000));lastTime=now;
+   if(!reduced.matches&&visible&&!view.document.hidden){
+    const running=node.closest('[data-running=true]')!==null;
+    angle=(angle+dt*(running?.26:.15)*(1-2*p)+Math.PI*2)%(Math.PI*2);
+   }
+   const signal=!reduced.matches&&!view.document.hidden&&root.classList.contains("focus-view")&&pulseSignal?pulseSignal.current:silent.current;
+   renderer.draw(p,Math.max(0,Math.min(1,latest.current)),radius,incoming,q,wave,angle,signal,sweepCut(p,wave.coreStart??.15));
+   node.dataset.pulseLevel=signal.level.toFixed(3);
+   node.dataset.ambientAngle=angle.toFixed(4);
+  };
   const paint=()=>{
    if(disposed||!renderer)return;
    if(!clock||clock.playState==="finished"||clock.playState==="idle")sync();
@@ -35,35 +46,42 @@ export default function NaniteReactor({fraction,ultron}){
    p=Math.max(0,Math.min(1,p));
    if(!clock&&(p<.002||p>.998))root.dataset.waveDirection=p>.5?"ultron":"jarvis";const incoming=root.dataset.waveDirection==="ultron",q=incoming?p:1-p,radius=Math.min(1,q*q/.64)*wave.span*wave.unit;const moving=q>.001&&q<.999;
    if(root.dataset.waveMoving!==String(moving))root.dataset.waveMoving=String(moving);
-   const reach=Math.min(1,q*q/.64),pixelRadius=radius/wave.unit;
-   for(const label of wave.labels||[]){
-     const r=Math.round(Math.min(label.far,Math.max(label.near,pixelRadius))*2)/2;
-     if(label.last!==r){label.last=r;label.el.style.setProperty("--local-wave-radius",r+"px")}
+   // A single magnetic transfer. Accent light falls to neutral at the
+   // handoff point, then returns in the other palette. Radial delay gives
+   // the surrounding instrument panels a coherent re-energising ripple.
+   const ease=x=>x*x*(3-2*x);
+   for(const target of wave.targets||[]){
+     const {el,threshold=.49}=target,d=Math.min(1,Math.abs(p-threshold)/.20);
+     if(target.isSelector){const seat=Math.round(p*1000)/1000;if(target.lastSeat!==seat){target.lastSeat=seat;el.style.setProperty("--mode-seat",String(seat))}}
+     const level=Math.round(ease(d)*24)/24;
+     const shape=Math.round(ease(Math.max(0,Math.min(1,(p-threshold+.20)/.40)))*24)/24;
+     const ink=p>=threshold?"red":"cyan",active=String(d<1);
+     const key=level+"|"+shape+"|"+ink+"|"+active;
+     if(target.lastIris===key)continue;
+     target.lastIris=key;
+     if(el.dataset.waveInk!==ink)el.dataset.waveInk=ink;
+     if(el.dataset.irisActive!==active)el.dataset.irisActive=active;
+     if(active==="true"){el.style.setProperty("--iris-level",String(level));el.style.setProperty("--iris-shape",String(shape))}
    }
-   // Colour is a material state, changed only on actual front crossings.
-   // Other DOM styles are not recomputed with a new accent every frame.
-   const pulses=[];
-   for(const {el,threshold} of wave.targets||[]){
-     const red=incoming?reach>=threshold:reach<threshold;
-     const ink=red?"red":"cyan";
-     if(el.dataset.waveInk!==ink){
-       const had=el.dataset.waveInk;
-       el.dataset.waveInk=ink;
-       if(had&&moving&&el.matches("button,input")&&el!==view.document.activeElement&&!reduced.matches){
-         pulses.push({el,red});
-       }
-     }
-   }
-   for(const {el,red} of pulses){
-         const glow=red?"rgba(255,114,120,.27)":"rgba(98,244,255,.27)";
-         flashes.get(el)?.cancel();
-         const flash=el.animate([{boxShadow:"0 0 0 transparent"},{boxShadow:"0 0 14px "+glow,offset:.25},{boxShadow:"0 0 0 transparent"}],{duration:230,easing:"ease-out"});
-         flash.id="orbit-ink-pulse";flashes.set(el,flash);
-   }
-   renderer.draw(p,Math.max(0,Math.min(1,latest.current)),radius,incoming,q,wave);node.dataset.flowPosition=p.toFixed(4);node.dataset.waveRadius=(radius/wave.unit).toFixed(1);
+   node.dataset.irisCompression=Math.sin(Math.PI*p).toFixed(4);
+   const lock=ease(Math.max(0,Math.min(1,(q-.68)/.16)))*(1-ease(Math.max(0,Math.min(1,(q-.87)/.13))));
+   if(node.dataset.irisLock!==lock.toFixed(3))node.dataset.irisLock=lock.toFixed(3);
+   draw(p,radius,incoming,q);settled={p,radius,incoming,q};node.dataset.flowPosition=p.toFixed(4);node.dataset.waveRadius=(radius/wave.unit).toFixed(1);
   };
-  const tick=()=>{raf=0;paint();if(clock&&clock.playState==="running")raf=view.requestAnimationFrame(tick)};
-  const schedule=()=>{if(!raf&&!disposed)raf=view.requestAnimationFrame(tick)};
+  const idle=()=>{
+   if(disposed||reduced.matches||!visible||view.document.hidden||!settled)return;
+   idleTimer=view.setTimeout(()=>{idleTimer=0;if(!raf&&!disposed)raf=view.requestAnimationFrame(()=>{
+     raf=0;if(disposed)return;
+     if(clock&&clock.playState==="running"){tick();return}
+     if(visible&&!view.document.hidden&&settled){const {p,radius,incoming,q}=settled;draw(p,radius,incoming,q)}
+     idle();
+   })},renderer.name==="canvas2d"?80:40);
+  };
+  const tick=()=>{raf=0;paint();if(clock&&clock.playState==="running")raf=view.requestAnimationFrame(tick);else if(!clock||clock.playState!=="paused")idle()};
+  const schedule=()=>{view.clearTimeout(idleTimer);idleTimer=0;if(!raf&&!disposed)raf=view.requestAnimationFrame(tick)};
+  const visibility=()=>{lastTime=view.performance.now();view.clearTimeout(idleTimer);idleTimer=0;if(!view.document.hidden)schedule()};
+  const intersection=new view.IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;visibility()});intersection.observe(node);
+  view.document.addEventListener("visibilitychange",visibility);reduced.addEventListener("change",visibility);
   const resize=(immediate=false)=>{
    if(disposed||!renderer)return;
    wave=measureShockwave(root,node,view)||wave;
@@ -84,7 +102,7 @@ export default function NaniteReactor({fraction,ultron}){
   view.addEventListener("keydown",skip);gpu.current.addEventListener("webglcontextlost",lost);
   api.current={schedule,resize};resize(true);schedule();
   return()=>{
-   disposed=true;view.cancelAnimationFrame(raf);view.cancelAnimationFrame(layoutRaf);observer.disconnect();mutations.disconnect();root.removeEventListener("transitionrun",change);root.removeEventListener("transitionend",change);root.removeEventListener("transitioncancel",change);
+   disposed=true;view.clearTimeout(idleTimer);intersection.disconnect();view.document.removeEventListener("visibilitychange",visibility);reduced.removeEventListener("change",visibility);view.cancelAnimationFrame(raf);view.cancelAnimationFrame(layoutRaf);observer.disconnect();mutations.disconnect();root.removeEventListener("transitionrun",change);root.removeEventListener("transitionend",change);root.removeEventListener("transitioncancel",change);
    view.removeEventListener("keydown",skip);gpu.current?.removeEventListener("webglcontextlost",lost);renderer?.dispose?.();api.current=null;
   };
  },[]);

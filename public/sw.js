@@ -6,7 +6,8 @@ const STATIC = [
   "/manifest.webmanifest", "/orbit-icon.svg", "/orbit-icon-192.png", "/orbit-icon-512.png",
   "/Jarvis-A.wav", "/Jarvis-Break.wav", "/Jarvis-Finish.wav", "/Jarvis-Start.wav", "/jarvis-voice-v2.wav",
   "/Ultron-A3-DesignFlaw.wav", "/Ultron-A3-Freedom.wav", "/Ultron-A3.wav",
-  "/Ultron-Break.wav", "/Ultron-Finish.wav", "/Ultron-Start.wav", "/ultron-voice-v2.wav"
+  "/Ultron-Break.wav", "/Ultron-Finish.wav", "/Ultron-Start.wav", "/ultron-voice-v2.wav",
+  "/Ultron-A3-Freedom-Resonant.wav", "/Ultron-A3-DesignFlaw-Resonant.wav", "/Ultron-Start-Resonant.wav", "/Ultron-Finish-Resonant.wav", "/Ultron-Break-Resonant.wav"
 ];
 const APP_URL = new URL("/", self.location.origin).href;
 

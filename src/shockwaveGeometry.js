@@ -1,5 +1,7 @@
-const sections=".top-row,.station,.dial,.today,.mission-log,.queue,.orbit-tools,.modes,.modes button,.pulse-toggle,.command-toggle,.target input,.target button,.timer-controls button,.focus-view-toggle,.float,.timer-config,.thoughts,.progress-track,.bar-track,.mission-log summary,.task-item,.add-row input,.add-row button,.filters button,.keyboard-help";
-const radialLabels=".timer-heading,.target small,.today>small,.timer-config summary span,.progress-labels span:last-child,.mission-log summary span:first-child,.timer-button,.add-button";
+const surfaces=".top-row,.station,.dial,.today,.mission-log,.queue,.orbit-tools,.modes,.voice,.voice .settings,.cue,.timer-config,.thoughts,.progress-track,.bar-track,.task-item,.completed-archive,.focus-audio,.focus-header,.task-schedule,.subtask-section,.rest,.command-palette,.keyboard-guide,.orbit-backup,.orbit-install,.mission-objectives,.objective-track,button,input,select,summary";
+const labelSelector=".timer-heading,.target small,.today>small,.timer-config summary span,.progress-labels span:last-child,.mission-log summary span:first-child,.sweep-label,.brand-lockup,.brand-lockup small,.focus-brand span,.focus-brand small,.focus-header-status span,.today-target strong,.today-target small,.queue h2 small,.focus-audio-status,.keyboard-shell header small,.keyboard-shell kbd,.objective-heading b,.week-day small,.credit,.priority-tag,.empty-icon";
+const all=surfaces+","+labelSelector+",.progress-fill,.objective-track i,.bar-track i,.target strong,.task-text,.stats b,.today-date,h1,h2,h3";
+export const sweepCut=(p,start)=>Math.max(0,Math.min(1,(p-start)/.72));
 // A shared physical origin is measured once per layout, not once per frame.
 export function measureShockwave(root,node,view){
  const origin=node.getBoundingClientRect(),frame=root.getBoundingClientRect();
@@ -8,24 +10,23 @@ export function measureShockwave(root,node,view){
  const maxY=Math.min(frame.height,Math.max(view.innerHeight, y+view.innerHeight));
  const span=Math.max(origin.width,Math.hypot(Math.max(x,frame.width-x),Math.max(y,maxY-y)))+24;
  const put=(el,key,value)=>{if(el.style.getPropertyValue(key)!==value)el.style.setProperty(key,value)};
- const targets=[{el:root,threshold:.23}],labels=[];
- for(const el of root.querySelectorAll(sections)){
+ const startFor=b=>.035+.235*Math.max(0,Math.min(1,(b.left+b.width/2-frame.left)/frame.width));
+ const coreStart=startFor(origin),targets=[{el:root,start:.15,last:null,threshold:.47,lastIris:null}],labels=[];
+ for(const el of root.querySelectorAll(all)){
    const b=el.getBoundingClientRect();if(!b.width||!b.height)continue;
-   const dx=b.left-frame.left+b.width/2-x,dy=b.top-frame.top+b.height/2-y;
-   const threshold=Math.min(.97,Math.max(.02,Math.hypot(dx,dy)/span));targets.push({el,threshold});
- }
- for(const el of root.querySelectorAll(radialLabels)){
-   const b=el.getBoundingClientRect();if(!b.width||!b.height)continue;
-   const lx=origin.left+origin.width/2-b.left,ly=origin.top+origin.height/2-b.top;
-
-   // Clip the control's local radius to its visible range. Most labels are
-   // completely untouched or converted and therefore need no frame updates.
-   const near=Math.hypot(Math.max(0,-lx,lx-b.width),Math.max(0,-ly,ly-b.height));
-   const far=Math.hypot(Math.max(Math.abs(lx),Math.abs(b.width-lx)),Math.max(Math.abs(ly),Math.abs(b.height-ly)));
-   labels.push({el,lx,ly,near:Math.max(0,near-2),far:far+2,last:parseFloat(el.style.getPropertyValue("--local-wave-radius"))});
+   const start=startFor(b);
+   const distance=Math.hypot(b.left+b.width/2-origin.left-origin.width/2,b.top+b.height/2-origin.top-origin.height/2);
+   const threshold=.43+.16*Math.min(1,distance/span);
+   targets.push({el,start,threshold,lastIris:null,isSelector:el.matches(".modes"),lastSeat:null,steps:Math.max(18,Math.min(100,Math.ceil(b.width/2.25))),last:parseFloat(el.style.getPropertyValue("--sweep-cut"))});
+   if(el.matches(labelSelector))labels.push({el,text:true});
+   else if(el.matches(".target strong,.task-text,.stats b,h1,h2,h3,.today-date"))labels.push({el,text:true,neutral:true});
  }
  // All geometry reads precede writes, to avoid repeatedly forcing layout.
  put(root,"--wave-origin-x",x+"px");put(root,"--wave-origin-y",y+"px");put(root,"--wave-span",span+"px");
- for(const {el,lx,ly} of labels){put(el,"--local-wave-x",lx+"px");put(el,"--local-wave-y",ly+"px")}
- put(node,"--field-left",(frame.left-origin.left)+"px");put(node,"--field-top",(frame.top-origin.top)+"px");put(node,"--field-width",frame.width+"px");put(node,"--field-height",Math.max(maxY,origin.bottom-frame.top)+"px");return {span,unit:350/origin.width,x,y,width:frame.width,height:Math.max(maxY,origin.bottom-frame.top),targets,labels};
+ for(const {el,text,neutral} of labels){if(text)el.dataset.sweepText=neutral?"neutral":"accent"}
+ // The magnetic mechanism stays inside its own casing. Limit the actual
+ // GPU field to the dial plus enough clearance for live audio expansion.
+ const pad=Math.ceil(origin.width*.085),width=origin.width+2*pad,height=origin.height+2*pad;
+ put(node,"--field-left",(-pad)+"px");put(node,"--field-top",(-pad)+"px");put(node,"--field-width",width+"px");put(node,"--field-height",height+"px");
+ return {span,unit:350/origin.width,x:width/2,y:height/2,width,height,targets,labels,coreStart};
 }

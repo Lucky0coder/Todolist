@@ -12,7 +12,7 @@ export function GoalPicker({ tasks, select, create }) {
       {open.map((task,i) => <option key={task.id} value={i}>{task.text}</option>)}
     </select>}
     <div><input aria-label="New focus goal" placeholder="One clear goal…" maxLength={2000} value={text}
-      onChange={e => setText(e.target.value)}/><button disabled={!text.trim()}>Set goal</button></div>
+      onChange={e => setText(e.target.value)}/><button disabled={!text.trim()}><span className="sweep-label">Set goal</span></button></div>
   </form>;
 }
 

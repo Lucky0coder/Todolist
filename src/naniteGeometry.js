@@ -55,13 +55,28 @@ export function buildNanites(){
 }
 export const cells=buildNanites();
 const smooth=(a,b,t)=>{const x=Math.max(0,Math.min(1,(t-a)/(b-a)));return x*x*(3-2*x)};
-export function stateAt(cell,p,fraction,radius=350*p,incoming=true,phase=p){
- const e0=Math.sin(Math.PI*p),q=Math.max(0,Math.min(1,p+e0*(.12*Math.sin(cell.a[1]+Math.PI/2)+(cell.seed-.5)*.10))),e=Math.sin(Math.PI*q),mix=(a,b)=>a+(b-a)*q;
- const base=mix(cell.a[0],cell.b[0])+cell.spread*e,seed=cell.seed;
- const fly=cell.a[0]>130&&seed>.31?smooth(.10+seed*.08,.26+seed*.09,phase)*(1-smooth(.70+seed*.06,.95+seed*.045,phase)):0;
- const lane=.29+.34*smooth(.43,.59,seed)+.37*smooth(.70,.83,seed),curl=(incoming?1:-1)*(.24+.46*(1-seed));
- const front=Math.max(base,radius+(seed-.86)*56),r=base+(front-base)*fly*lane,angle=mix(cell.a[1],cell.b[1])+cell.twist*e+fly*(curl+.075*Math.sin(cell.a[1]*5+phase*6));
- return {x:r*Math.cos(angle),y:r*Math.sin(angle),angle:angle+Math.PI/2+(seed-.5)*e*.95,
- w:mix(cell.a[2],cell.b[2])*(1-.20*e)*(1-.48*fly),h:mix(cell.a[3],cell.b[3])*(1-.12*e)*(1+2.25*fly),
- hue:(incoming?r<=radius:r>radius)?357:184,light:Math.min(1,(cell.kind===1&&cell.coord>fraction?.18:cell.strength)*(1+.5*e+.15*fly)*(1-.22*fly)),kind:cell.kind,energy:e,flight:fly};
+// The permanent shell closes like a magnetic aperture. All cell identities
+// survive the handoff; no free-flying fragments and no discontinuous swap.
+export function stateAt(cell,p,fraction,radius=350*p,incoming=true,phase=p,ambient=0,signal=null,cut=p){
+ const q=smooth(.06,.94,p),e=Math.sin(Math.PI*p),mix=(a,b)=>a+(b-a)*q;
+ const seed=cell.seed,base=mix(cell.a[0],cell.b[0]);
+ const rotation=cell.kind===2||cell.a[0]>140?ambient:cell.a[0]<116?-ambient:0;
+ const winding=cell.a[0]>132?.91:cell.a[0]>116?-.51:.52;
+ // Small deterministic subset of real outer shell cells folds away from
+ // its socket, curves around the mechanism and returns before the lock.
+ const outer=cell.a[0]>132, fringe=outer&&seed>.15, inner=cell.a[0]>112&&cell.a[0]<=132&&seed>.23;
+ const delay=.08*(.5+.5*Math.sin(cell.a[1]*3))+.025*(1-seed);
+ const nano=fringe?smooth(.075+delay,.29+delay,phase)*(1-smooth(.55+delay,.90+delay,phase)):inner?smooth(.16+delay,.34+delay,phase)*(1-smooth(.58+delay,.86+delay,phase)):0;
+ const nanoArc=(outer?1:-.85)*nano*(.65+.38*seed);
+ const angle=mix(cell.a[1],cell.b[1])+rotation+winding*e+cell.twist*.20*e+(incoming?1:-1)*nanoArc;
+ const threshold=.37+.26*smooth(94,156,cell.a[0])+.024*Math.sin(cell.a[1]*3);
+ const gate=smooth(0,.15,Math.abs(p-threshold)),red=p>=threshold;
+ const sector=Math.floor((cell.a[1]+Math.PI*2)*12/(Math.PI*2))%12;
+ const response=((signal?.level||0)*.52+(signal?.bands?.[sector]||0)*.48)*smooth(112,152,base)*(1-.65*e);
+ const lock=smooth(.68,.84,phase)*(1-smooth(.87,1,phase)),unseat=smooth(0,.08,phase)*(1-smooth(.10,.23,phase));
+ const r=88+(base-88)*(1-.39*e)+response*19+(cell.a[0]>132?3.1*lock+1.1*unseat:0)+nano*(outer?(seed>.52?26+16*seed:10+12*seed):-9-6*seed);
+ const glint=(.90+.10*Math.cos(3*angle-ambient*4))*(1+.36*lock);
+ return {x:r*Math.cos(angle),y:r*Math.sin(angle),angle:angle+Math.PI/2+(cell.a[0]>132?.34:cell.a[0]>116?-.15:.10)*e+(seed-.5)*e*.10+(outer?1:-1)*nano*.48,
+  w:mix(cell.a[2],cell.b[2])*(1-.18*e)*(1-.54*nano),h:mix(cell.a[3],cell.b[3])*(1-.25*e+.85*response+.80*nano),
+  hue:red?357:184,light:Math.min(1,(cell.kind===1&&cell.coord>fraction?.18:cell.strength)*(.13+.87*gate)*(1+.15*e)*glint*(1+.72*response)+.60*nano),kind:cell.kind,energy:e,flight:.82*nano};
 }

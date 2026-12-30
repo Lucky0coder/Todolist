@@ -1,6 +1,7 @@
 import PulseDialog from "./PulseDialog";
+import FocusPulseControls from "./FocusPulseControls";
 import { GoalPicker, ThoughtPad, Rest, MissionHistory } from "./Missions";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 
 import { useState, useEffect, useRef, useMemo } from "react";
 import "./App.css";
@@ -60,6 +61,12 @@ const VOICE_PROFILES = {
   } },
 };
 
+const ULTRON_RESONANT={
+ ...VOICE_PROFILES.ultron,
+ clips:VOICE_PROFILES.ultron.clips.map(file=>file.replace(".wav","-Resonant.wav")),
+ cues:Object.fromEntries(Object.entries(VOICE_PROFILES.ultron.cues).map(([key,[file,line]])=>[key,[file.replace(".wav","-Resonant.wav"),line]])),
+ rate:.79,pitch:.48
+};
 function preferredVoices(voices) {
   const candidates = voices.filter(v => v.localService && /^en/i.test(v.lang));
   const isMasculine = v => /\b(george|daniel|arthur|oliver|ryan|david|mark|guy|james|fred|alex|male|thomas)\b/i.test(v.name || "");
@@ -74,24 +81,28 @@ function preferredVoices(voices) {
   return { candidates, jarvis, ultron };
 }
 
-function VoiceCheck({ running, remaining, reset, ultron, focusDuration, event }) {
+function VoiceCheck({ running, remaining, reset, ultron, focusDuration, event, operational=true }) {
   const speech = window.speechSynthesis;
   const [enabled, setEnabled] = useState(false);
   const [due, setDue] = useState(() => cueAfterTen(focusDuration));
   const [prompt, setPrompt] = useState(false);
   const [error, setError] = useState("");
   const mode = ultron ? "ultron" : "jarvis";
-  const profile = VOICE_PROFILES[mode];
+  const [ultronStyle,setUltronStyle]=useState(()=>read("orbit-ultron-delivery","original"));
+  const profile = ultron&&ultronStyle==="resonant"?ULTRON_RESONANT:VOICE_PROFILES[mode];
   const [voices, setVoices] = useState([]);
-  const [selected, setSelected] = useState(() => { try { return localStorage.getItem("orbit-voice-v3-" + mode) || ""; } catch { return ""; } });
+  const [voiceChoices,setVoiceChoices] = useState(()=>{try{return {jarvis:localStorage.getItem("orbit-voice-v3-jarvis")||"",ultron:localStorage.getItem("orbit-voice-v3-ultron")||""}}catch{return {jarvis:"",ultron:""}}});
+  const selected=voiceChoices[mode];
+  const [rates,setRates]=useState(()=>read("orbit-voice-rates",{jarvis:1,ultron:1}));
+  const rate=Number.isFinite(rates[mode])?Math.min(1.2,Math.max(.8,rates[mode])):1;
   const audioRef = useRef([]); const cueRef = useRef({}); const nextLine = useRef(0); const lastEvent = useRef(event);
   const preferred = preferredVoices(voices);
   const voice = preferred.candidates.find(v => (v.voiceURI || v.name) === selected);
   const stopVoice = () => { speech?.cancel(); for (const clip of [...audioRef.current, ...Object.values(cueRef.current)]) { clip.pause(); clip.currentTime = 0; } };
-  useEffect(() => { const clips = profile.clips.map(src => { const clip = new Audio(src); clip.preload = "auto"; return clip; }); nextLine.current = 0; audioRef.current = clips;
-    const cues = Object.fromEntries(Object.entries(profile.cues).map(([kind,[src]])=>{const clip=new Audio(src);clip.preload="metadata";return [kind,clip]}));
+  useEffect(() => { const clips = profile.clips.map(src => { const clip = new Audio(src); clip.preload = "none"; return clip; }); nextLine.current = 0; audioRef.current = clips;
+    const cues = Object.fromEntries(Object.entries(profile.cues).map(([kind,[src]])=>{const clip=new Audio(src);clip.preload="none";return [kind,clip]}));
     cueRef.current = cues;
-    return () => { [...clips,...Object.values(cues)].forEach(clip => clip.pause()); audioRef.current = []; cueRef.current = {}; }; }, [profile]);
+    return () => { speech?.cancel(); [...clips,...Object.values(cues)].forEach(clip => clip.pause()); audioRef.current = []; cueRef.current = {}; }; }, [profile]);
 
   useEffect(() => {
     if (!speech) return;
@@ -113,13 +124,14 @@ function VoiceCheck({ running, remaining, reset, ultron, focusDuration, event })
     if (!voice || !speech) {
       const clip = isCue ? cueRef.current[kind] : audioRef.current[lineIndex];
       if (!clip) { setError("Character audio is loading. Try Test again."); return; }
+      clip.playbackRate=rate;clip.preservesPitch=true;
       clip.play().catch(() => setError("Audio blocked or unavailable. Tap Test to play the voice."));
       return;
     }
     const line = new SpeechSynthesisUtterance(isCue ? profile.cues[kind][1] : profile.lines[lineIndex]);
     line.voice = voice;
     line.lang = voice.lang;
-    line.rate = profile.rate;
+    line.rate = profile.rate*rate;
     line.pitch = profile.pitch;
     line.onerror = e => {
       if (!["interrupted", "canceled"].includes(e.error)) setError("Speech unavailable. Try Test again.");
@@ -128,27 +140,27 @@ function VoiceCheck({ running, remaining, reset, ultron, focusDuration, event })
   }
 
   useEffect(() => {
-    if (!running || !enabled) {
+    if (!running || !enabled || !operational) {
       stopVoice();
       setPrompt(false);
     }
     if (reset) setDue(cueAfterTen(focusDuration));
-  }, [running, enabled, reset, speech, focusDuration]);
+  }, [running, enabled, reset, speech, focusDuration, operational]);
 
   useEffect(() => {
     if (event !== lastEvent.current) {
       lastEvent.current = event;
-      if (event && enabled) say(event.kind);
+      if (event && enabled && operational) say(event.kind);
     }
-  }, [event, enabled]);
+  }, [event, enabled, operational]);
 
   useEffect(() => {
-    if (enabled && running && due !== null && remaining <= due && remaining > 0) {
+    if (operational && enabled && running && due !== null && remaining <= due && remaining > 0) {
       setDue(null);
       setPrompt(true);
       say();
     }
-  }, [enabled, running, voice, due, remaining]);
+  }, [enabled, running, voice, due, remaining, operational]);
 
   const dismiss = () => { stopVoice(); setPrompt(false); };
   return <div className="voice">
@@ -158,11 +170,13 @@ function VoiceCheck({ running, remaining, reset, ultron, focusDuration, event })
         <p>Optional start, finish and break announcements, plus a cue after 10 focus minutes. Short sessions have no mid-session cue. No activity monitoring.</p>
         <>
           <label className="voice-label" htmlFor={"voice-" + mode}>{profile.name} voice</label>
-          <select className="voice-select" id={"voice-" + mode} value={voice ? selected : ""} onChange={e => { const value = e.target.value; stopVoice(); setSelected(value); try { localStorage.setItem("orbit-voice-v3-" + mode, value); } catch {} }}>
+          <select className="voice-select" id={"voice-" + mode} value={voice ? selected : ""} onChange={e => { const value = e.target.value; stopVoice(); setVoiceChoices(prev=>({...prev,[mode]:value})); try { localStorage.setItem("orbit-voice-v3-" + mode, value); } catch {} }}>
             <option value="">Cinematic male voice (recommended)</option>
             {preferred.candidates.filter(v => v.voiceURI || v.name).map(v => <option key={v.voiceURI || v.name} value={v.voiceURI || v.name}>{v.name} ({v.lang})</option>)}
           </select>
+          {ultron && <label className="voice-label">Ultron recording<select className="voice-select" aria-label="Ultron recording" value={ultronStyle} onChange={e=>{stopVoice();const value=e.target.value;setUltronStyle(value);try{localStorage.setItem("orbit-ultron-delivery",JSON.stringify(value))}catch{}}}><option value="original">A3 — Original</option><option value="resonant">A3 — Resonant</option></select></label>}
           <p className="voice-profile">{ultron ? "Low, slow, cold and commanding." : "Composed, measured and articulate."} Your selected neural voice sounds the same on every device. Optional device voices may vary.</p>
+          <label className="voice-rate">Delivery speed <output>{Math.round(rate*100)}%</output><input type="range" min=".8" max="1.2" step=".05" value={rate} onChange={e=>{const next={...rates,[mode]:Number(e.target.value)};setRates(next);try{localStorage.setItem("orbit-voice-rates",JSON.stringify(next))}catch{}}}/></label>
           <button aria-pressed={enabled} onClick={() => { if (!enabled) setDue(cueAfterTen(reset || remaining >= focusDuration - 600000 ? focusDuration : remaining)); setEnabled(!enabled); }}>{enabled ? "Disable" : "Enable"}</button>
           <button onClick={() => say()}>Test</button>
           <div className="cue-tests"><span>Preview</span><button onClick={() => say("start")}>Start cue</button><button onClick={() => say("finish")}>Finish cue</button><button onClick={() => say("break")}>Break cue</button></div>
@@ -188,6 +202,14 @@ function App() {
   const [keyboardEnabled,setKeyboardEnabled]=useState(()=>read("orbit-keyboard-enabled",true));
   const [keyboardTab,setKeyboardTab]=useState(()=>read("orbit-keyboard-tab",true));
   const [focusView, setFocusView] = useState(false);
+  const [booting,setBooting]=useState(true),[powerState,setPowerState]=useState("on");
+  useEffect(()=>{if(!booting)return;const t=setTimeout(()=>setBooting(false),700);return()=>clearTimeout(t)},[booting]);
+  useEffect(()=>{if(powerState!=="closing")return;const t=setTimeout(()=>setPowerState("off"),680);return()=>clearTimeout(t)},[powerState]);
+  const powerDown=()=>{setPulseOpen(false);setBooting(false);setPowerState("closing")};
+  const wakeOrbit=()=>{setPowerState("on");setBooting(true)};
+  const focusAudio=useRef({level:0,bands:new Float32Array(12)});
+  const focusBusy=useRef(false),focusCurrent=useRef(false),focusAnimation=useRef(null),focusDesired=useRef(false);
+  focusCurrent.current=focusView;
   const [voiceEvent, setVoiceEvent] = useState(null);
   const [tasks, setTasks] = useState(() => read("my-todo-tasks", []));
   const [filter, setFilter] = useState("All");
@@ -247,22 +269,46 @@ function App() {
 
   const switchMode = target => setUltron(target);
 
+  const animateFocusLayout = async next => {
+    const root=document.documentElement;
+    const transitionOK=typeof document.startViewTransition==="function"&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&document.querySelector(".todo-page")?.dataset.waveMoving!=="true";
+    if(!transitionOK){flushSync(()=>setFocusView(next));return}
+    focusAnimation.current?.skipTransition();
+    root.classList.add("focus-layout-transition");
+    let transition;
+    try{
+      transition=document.startViewTransition(()=>flushSync(()=>setFocusView(next)));
+      focusAnimation.current=transition;
+      await transition.finished.catch(()=>{});
+    }catch{flushSync(()=>setFocusView(next))}
+    finally{if(focusAnimation.current===transition){focusAnimation.current=null;root.classList.remove("focus-layout-transition")}}
+  };
   const toggleFocusView = async () => {
-    if (focusView) {
-      setFocusView(false);
-      if (document.fullscreenElement) await document.exitFullscreen?.().catch(()=>{});
-    } else {
-      setFocusView(true);
-      try { await document.documentElement.requestFullscreen?.(); } catch {}
+    const next=focusBusy.current?!focusDesired.current:!focusCurrent.current;
+    focusDesired.current=next;
+    if(focusBusy.current){focusAnimation.current?.skipTransition();return}
+    focusBusy.current=true;
+    try{
+      if(!next){
+        await animateFocusLayout(false);
+        if(document.fullscreenElement)await document.exitFullscreen?.().catch(()=>{});
+      }else{
+        try{await document.documentElement.requestFullscreen?.()}catch{}
+        await animateFocusLayout(true);
+      }
+    }finally{
+      focusBusy.current=false;
+      if(focusDesired.current!==focusCurrent.current)queueMicrotask(()=>toggleFocusView());
     }
   };
   useEffect(() => {
-    const onFull = () => { if (!document.fullscreenElement) setFocusView(false); };
-    const onKey = e => { if (e.key === "Escape" && !document.fullscreenElement) setFocusView(false); };
+    const leave=()=>{if(focusCurrent.current&&!focusBusy.current)animateFocusLayout(false)};
+    const onFull=()=>{if(!document.fullscreenElement)leave()};
+    const onKey=e=>{if(e.key==="Escape"&&!document.fullscreenElement)leave()};
     document.addEventListener("fullscreenchange",onFull);
     window.addEventListener("keydown",onKey);
-    return () => { document.removeEventListener("fullscreenchange",onFull); window.removeEventListener("keydown",onKey); };
-  }, []);
+    return ()=>{document.removeEventListener("fullscreenchange",onFull);window.removeEventListener("keydown",onKey);focusAnimation.current?.skipTransition();document.documentElement.classList.remove("focus-layout-transition")};
+  },[]);
 
   const saveDurations = e => {
     e.preventDefault();
@@ -370,7 +416,9 @@ function App() {
   // Complete main task
   const toggleTask = (id) => {
     const item = tasks.find(t=>t.id===id);
-    if (!item.completed) recordCompletion(item);
+    if(!item)return;
+    const wasFocused=document.activeElement?.closest(".task-item")?.dataset.taskId===String(id);
+    if (!item.completed) {recordCompletion(item);setVoiceEvent({kind:"finish"});}
     if (selected === id) choose(id);
     setTasks(
       tasks.map((task) =>
@@ -379,6 +427,12 @@ function App() {
           : task
       )
     );
+    if(wasFocused)requestAnimationFrame(()=>{
+      const row=[...document.querySelectorAll(".task-item[data-task-id]")].find(el=>el.dataset.taskId===String(id));
+      const checkbox=row?.querySelector(".task-label input");
+      if(checkbox?.getClientRects().length)checkbox.focus();
+      else (document.querySelector(".queue>.task-list .task-label input")||document.querySelector(".completed-archive>summary")||document.querySelector(".add-row input"))?.focus();
+    });
   };
 
   // Delete main task
@@ -463,6 +517,12 @@ function App() {
     );
   }).sort((a,b)=>filter === "Today" ? a.dueDate.localeCompare(b.dueDate) : 0);
 
+  const activeVisible=filter==="Completed"?visibleTasks:visibleTasks.filter(t=>!t.completed).sort((a,b)=>{
+    if(a.id===selected)return -1;if(b.id===selected)return 1;
+    const ad=validDate(a.dueDate)?a.dueDate:"9999",bd=validDate(b.dueDate)?b.dueDate:"9999";
+    return ad.localeCompare(bd);
+  });
+  const completedVisible=filter==="All"?visibleTasks.filter(t=>t.completed):[];
   // Date
   const today = new Date(now).toLocaleDateString(undefined, {
     weekday: "long",
@@ -518,7 +578,7 @@ function App() {
   const pauseTimer = () => {
     const rest = deadline - Date.now();
     if (rest <= 0) setNow(Date.now());
-    else updateTimer({ ...timer, left: rest, deadline: null });
+    else {updateTimer({ ...timer, left: rest, deadline: null });setVoiceEvent({kind:"break"});}
   };
   const resetTimer = () => pending ? requestChoice() : updateTimer({ ...initial, left:durations.Focus });
   const restoreData = restored => {
@@ -532,24 +592,24 @@ function App() {
     if(typeof restored.ultron==="boolean")setUltron(restored.ultron);
     setNow(Date.now());
   };
-  const openLog = () => {
-    if(focusView)toggleFocusView();
+  const openLog = async () => {
+    if(focusView)await toggleFocusView();
     setTimeout(()=>{const log=document.querySelector(".mission-log");if(log){log.open=true;log.scrollIntoView({block:"nearest",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})}},60);
   };
-  const focusNewTask = () => {
-    if(focusView)toggleFocusView();
+  const focusNewTask = async () => {
+    if(focusView)await toggleFocusView();
     requestAnimationFrame(()=>document.querySelector(".add-row input")?.focus());
   };
   useOrbitShortcuts({
     palette:()=>setPaletteOpen(v=>!v),guide:()=>setGuideOpen(true),
     mode:()=>setUltron(v=>!v),jarvis:()=>switchMode(false),ultron:()=>switchMode(true),
     timer:isRunning?pauseTimer:startTimer,focus:toggleFocusView,newTask:focusNewTask,
-    pulse:()=>setPulseOpen(true),log:openLog
+    pulse:()=>focusView?document.querySelector(".focus-audio button")?.focus():setPulseOpen(true),log:openLog
   },keyboardEnabled,keyboardTab);
   const commandActions = [
     {id:"keyboard-guide",label:"Keyboard shortcuts & preferences",subtitle:"? · Configure the control link",keywords:"tab keyboard hotkeys",run:()=>setGuideOpen(true)},
     {id:"switch-mode",label:"Switch interface mode",subtitle:"Tab / M",run:()=>setUltron(v=>!v)},
-    {id:"pulse",label:"Open Pulse audio visualizer",subtitle:"P · Local microphone or computer audio",keywords:"sound motion",run:()=>setPulseOpen(true)},
+    {id:"pulse",label:"Open Pulse audio visualizer",subtitle:"P · Local microphone or computer audio",keywords:"sound motion",run:()=>focusView?document.querySelector(".focus-audio button")?.focus():setPulseOpen(true)},
     {id:"timer",label:isRunning?"Pause timer":paused?"Resume timer":"Start focus timer",subtitle:"T / Space · Focus controls",keywords:"start pause resume countdown",run:isRunning?pauseTimer:startTimer},
     {id:"reset",label:"Reset focus timer",subtitle:"Return to full focus duration",run:resetTimer},
     {id:"jarvis",label:"Switch to J.A.R.V.I.S.",subtitle:"Cyan interface",keywords:"jarvis blue mode",run:()=>switchMode(false)},
@@ -579,8 +639,8 @@ function App() {
 
   const modes = (
 <div className="modes" role="group" aria-label="Interface mode">
-            <button aria-keyshortcuts="J" aria-pressed={!ultron} onClick={() => switchMode(false)}>Jarvis</button>
-            <button aria-keyshortcuts="U" aria-pressed={ultron} onClick={() => switchMode(true)}>Ultron</button>
+            <button aria-keyshortcuts="J" aria-pressed={!ultron} onClick={() => switchMode(false)}><span className="sweep-label">Jarvis</span></button>
+            <button aria-keyshortcuts="U" aria-pressed={ultron} onClick={() => switchMode(true)}><span className="sweep-label">Ultron</span></button>
           </div>
   );
 
@@ -600,7 +660,7 @@ function App() {
 
   const dial = (
 <div className="dial">
-          <NaniteReactor ultron={ultron} fraction={remaining / durations[phase]} />
+          <NaniteReactor ultron={ultron} fraction={remaining / durations[phase]} pulseSignal={focusAudio} />
 
           <div className="readout">
           <div key={phase + isRunning + paused} className="timer-heading" role="status">
@@ -613,149 +673,9 @@ function App() {
           </div></div>
   );
 
-  return (
-    <main
-      className={`todo-page ${ultron ? "ultron" : "jarvis"}${focusView ? " focus-view" : ""}`}
-    >
-      <section className="todo-card">
-
-        {/* HEADER */}
-        <header className="top-row">
-          <h1>
-            <svg className="flow-logo" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path className="mark-jarvis" d="M20 2L36 11V29L20 38L4 29V11ZM10 14H30L20 30Z"/><path className="mark-ultron" d="M2 8L20 18L38 8L31 29L20 36L9 29ZM12 18L20 24L28 18"/>
-            </svg>
-            ORBIT
-          </h1>
-          <p className="today-date">{today}</p>
-          <button className="pulse-toggle" aria-haspopup="dialog" aria-label="Open Pulse audio visualizer" onClick={()=>setPulseOpen(true)}>
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M2 8v2M5.5 5v8M9 2v14M12.5 6v6M16 8v2"/></svg>Pulse
-          </button>
-          <button type="button" className="command-toggle" aria-label="Open command palette" onClick={()=>setPaletteOpen(true)}><span>Commands</span><kbd>Ctrl K</kbd></button>
-          <VoiceCheck key={ultron ? "ultron" : "jarvis"} ultron={ultron} running={isRunning && phase === "Focus" && remaining > 0} remaining={remaining} reset={!locked} focusDuration={durations.Focus} event={voiceEvent} />
-          {modes}
-        </header>
-        {pulseOpen && <PulseDialog phase={phase} clock={clock} onClose={()=>setPulseOpen(false)}/>}
-        {storageError && <p role="alert">Storage unavailable. Changes may not persist.</p>}
-        <div className="workspace">
-        {review && <Rest session={review} decide={decide} change={patch=>changeSession(reviewIndex,patch)}/>}
-        <section className="timer-section" id="timer" aria-label="Focus timer" data-running={isRunning}>
-          <div className="station">
-          <div className="target">
-            <small>{locked ? "Current task" : "Next task"}</small>
-            {needsGoal ? <GoalPicker tasks={tasks} select={choose} create={text=>choose(addQuickTask(text))}/> :
-              <strong>{phase === "Break" ? "Take a breather" : active?.text ?? timer.taskLabel ?? "Open focus"}</strong>}
-          </div>
-          {controls}
-          <ThoughtPad notes={focus.notes || []} update={notes=>setFocus(f=>({...f,notes}))}/>
-          <button className="focus-view-toggle" onClick={toggleFocusView} aria-pressed={focusView}>{focusView ? "Exit focus view" : "Focus view"}</button>
-          <button className="float" onClick={openMini} aria-pressed={!!mini}>
-            <svg width="18" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1" y="1" width="16" height="14" rx="2"/><path fill="currentColor" d="M8 8H14V12H8Z"/></svg>
-            {mini ? "Close mini timer" : canFloat ? "Float timer" : "Open mini timer"}
-          </button>
-          {!canFloat && <div className="hint">Regular popup · may sit behind other windows</div>}
-          {notice && <div role="status">{notice}</div>}
-          <details className="timer-config">
-            <summary>{durations.Focus/60000} min focus / {durations.Break/60000} min break <span>Edit</span></summary>
-            <form key={durations.Focus+":"+durations.Break} onSubmit={saveDurations}>
-              <label>Focus (min)<input name="focus" type="number" min="1" max="180" step="1" required defaultValue={durations.Focus/60000} disabled={isRunning || paused}/></label>
-              <label>Break (min)<input name="break" type="number" min="1" max="60" step="1" required defaultValue={durations.Break/60000} disabled={isRunning || paused}/></label>
-              <button type="submit" disabled={isRunning || paused}>Apply</button>
-              {(isRunning || paused) && <p>Reset the timer or finish the session to change duration.</p>}
-            </form>
-          </details>
-          </div>
-          {dial}
-          <div className="today">
-            <small>Today</small>
-            <div className="stats" aria-live="polite">
-              <div><b>{daily.length}</b> Sessions</div>
-              <div><b>{daily.reduce((sum,session)=>sum+sessionMinutes(session),0)}</b> Minutes</div>
-            </div>
-        {/* PROGRESS */}
-        <section className="progress-section">
-          <div className="progress-labels">
-            <span>
-              {completed} of {total} completed
-            </span>
-            <span>{progress}%</span>
-          </div>
-
-          <div className="progress-track">
-            <div
-              className="progress-fill"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-        </section>
-
-          </div>
-        </section>
-        <details className="mission-log">
-          <summary><span>Mission log &amp; objectives</span><small>{week.reduce((s,d)=>s+d.minutes,0)} min this week</small></summary>
-          <div className="mission-objectives">
-            <div className="objective-main">
-              <div className="objective-heading"><h3>Daily objective</h3><b>{todayMinutes}/{goal} min</b></div>
-              <div className="objective-track" role="progressbar" aria-label="Daily focus target" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(goal,todayMinutes)}><i style={{width:Math.min(100,todayMinutes/goal*100)+"%"}}/></div>
-              <p>{todayMinutes>=goal?"Objective achieved.":(goal-todayMinutes)+" more minutes to reach your goal."} <span>{streak} day{streak===1?"":"s"} streak</span></p>
-            </div>
-            <form key={goal} className="goal-form" onSubmit={saveGoal}><label>Target (min)<input type="number" name="goal" min="5" max="720" step="1" required defaultValue={goal} aria-label="Daily focus goal in minutes"/></label><button type="submit">Set goal</button></form>
-            <div className="achievement-list" aria-label="Milestones">{achievements.map(a=><span key={a.label} data-earned={a.earned}>{a.earned?"✓":"○"} {a.label}</span>)}</div>
-            <p className="goal-note">Streaks reflect saved sessions at your current daily target.</p>
-          </div>
-          <div className="mission-grid">
-            <section aria-label="Weekly focus minutes">
-              <h3>Last 7 days</h3>
-              <div className="week-chart" role="list">{week.map(d=><div key={d.date} role="listitem" className="week-day" title={d.date+": "+d.minutes+" minutes"}><span>{d.minutes}</span><div className="bar-track"><i style={{height:(d.minutes/peakMinutes*100)+"%"}} /></div><small>{d.label}</small></div>)}</div>
-            </section>
-          </div>
-          <MissionHistory sessions={sessions} tasks={tasks} archive={focus.missions || []} today={todayKey} change={changeSession}/>
-        </details>
-        <section className="queue" id="queue">
-        <h2>Tasks <small>{total - completed} open / {dueSoon.length} due</small></h2>
-        <div className="add-row">
-          <input
-            value={taskText}
-            onChange={(e) => setTaskText(e.target.value)}
-            onKeyDown={(e) =>
-              e.key === "Enter" && addTask()
-            }
-            placeholder="What needs to get done?"
-            aria-label="New task"
-          />
-
-          <input className="task-due-input" type="date" aria-label="Due date (optional)" title="Optional due date" value={taskDue} onChange={e=>setTaskDue(e.target.value)}/>
-          <button className="add-button" onClick={addTask}>
-            + Add task
-          </button>
-        </div>
-
-        {/* FILTERS */}
-        <div className="tools-row">
-          <div className="filters">
-            {["All", "Today", "Active", "Completed"].map(
-              (item) => (
-                <button
-                  key={item} aria-pressed={filter === item}
-                  className={
-                    filter === item
-                      ? "filter-button selected"
-                      : "filter-button"
-                  }
-                  onClick={() => setFilter(item)}
-                >
-                  {item}
-                </button>
-              )
-            )}
-          </div>
-        </div>
-
-        {/* TASK LIST */}
-        <ul className="task-list">
-          {visibleTasks.map((task) => (
+  const renderTask = task => (
             <li
-              key={task.id} data-focus={active?.id === task.id}
+              key={task.id} data-task-id={task.id} data-focus={active?.id === task.id}
               className={
                 task.completed
                   ? "task-item completed"
@@ -864,13 +784,170 @@ function App() {
                 </div>
               </details>
             </li>
-          ))}
-        </ul>
+  );
 
+  return (
+    <main
+      className={`todo-page ${ultron ? "ultron" : "jarvis"}${focusView ? " focus-view" : ""}${booting ? " orbit-booting" : ""}${powerState==="closing"?" orbit-closing":powerState==="off"?" orbit-off":""}`}
+    >
+      {powerState==="off" && <div className="orbit-standby"><button onClick={wakeOrbit} aria-label="Wake Orbit"><span>ORBIT</span><small>Wake system</small></button><small>{isRunning?"Your focus timer is still running.":"Standby. Your tasks are saved."}</small></div>}
+      <section className="todo-card" inert={powerState!=="on"?true:undefined}>
+
+        {/* HEADER */}
+        <header className="top-row">
+          <h1>
+            <svg className="flow-logo" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path className="mark-jarvis" d="M20 2L36 11V29L20 38L4 29V11ZM10 14H30L20 30Z"/><path className="mark-ultron" d="M2 8L20 18L38 8L31 29L20 36L9 29ZM12 18L20 24L28 18"/>
+            </svg>
+            <span className="brand-lockup">ORBIT<small>FOCUS SYSTEM</small></span>
+          </h1>
+          <p className="today-date">{today}</p>
+          <button className="pulse-toggle" aria-haspopup="dialog" aria-label="Open Pulse audio visualizer" onClick={()=>setPulseOpen(true)}>
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M2 8v2M5.5 5v8M9 2v14M12.5 6v6M16 8v2"/></svg><span className="sweep-label">Pulse</span>
+          </button>
+          <button type="button" className="command-toggle" aria-label="Open command palette" onClick={()=>setPaletteOpen(true)}><span className="sweep-label">Commands</span><kbd>Ctrl K</kbd></button>
+          <VoiceCheck ultron={ultron} running={isRunning && phase === "Focus" && remaining > 0} remaining={remaining} reset={!locked} focusDuration={durations.Focus} event={voiceEvent} operational={powerState==="on"} />
+          {modes}
+          <button className="orbit-power" type="button" onClick={powerDown} aria-label="Power down Orbit"><span className="sweep-label">Power down</span></button>
+        </header>
+        {pulseOpen && !focusView && <PulseDialog phase={phase} clock={clock} onClose={()=>setPulseOpen(false)}/>}
+        {storageError && <p role="alert">Storage unavailable. Changes may not persist.</p>}
+        <div className="workspace">
+        {focusView && <header className="focus-header">
+          <div className="focus-brand"><span>ORBIT</span><small>IMMERSIVE FOCUS</small></div>
+          <div className="focus-header-status"><i aria-hidden="true"/>{isRunning?"Session active":paused?"Session paused":"Ready"}<span>{phase}</span></div>
+          {modes}
+          <div className="focus-exit-hint"><kbd>F</kbd> Exit view</div><button className="orbit-power" type="button" onClick={powerDown} aria-label="Power down Orbit"><span className="sweep-label">Power down</span></button>
+        </header>}
+        {review && <Rest session={review} decide={decide} change={patch=>changeSession(reviewIndex,patch)}/>}
+        <section className="timer-section" id="timer" aria-label="Focus timer" data-running={isRunning}>
+          <div className="station">
+          <div className="target">
+            <small>{locked ? "Current task" : "Next task"}</small>
+            {needsGoal ? <GoalPicker tasks={tasks} select={choose} create={text=>choose(addQuickTask(text))}/> :
+              <strong>{phase === "Break" ? "Take a breather" : active?.text ?? timer.taskLabel ?? "Open focus"}</strong>}
+          </div>
+          {controls}
+          <ThoughtPad notes={focus.notes || []} update={notes=>setFocus(f=>({...f,notes}))}/>
+          <button className="focus-view-toggle" onClick={toggleFocusView} aria-pressed={focusView}><span className="sweep-label">{focusView ? "Exit focus view" : "Focus view"}</span></button>
+          <button className="float" onClick={openMini} aria-pressed={!!mini}>
+            <svg width="18" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="1" y="1" width="16" height="14" rx="2"/><path fill="currentColor" d="M8 8H14V12H8Z"/></svg>
+            {mini ? "Close mini timer" : canFloat ? "Float timer" : "Open mini timer"}
+          </button>
+          {!canFloat && <div className="hint">Regular popup · may sit behind other windows</div>}
+          {notice && <div role="status">{notice}</div>}
+          <details className="timer-config">
+            <summary>{durations.Focus/60000} min focus / {durations.Break/60000} min break <span>Edit</span></summary>
+            <form key={durations.Focus+":"+durations.Break} onSubmit={saveDurations}>
+              <label>Focus (min)<input name="focus" type="number" min="1" max="180" step="1" required defaultValue={durations.Focus/60000} disabled={isRunning || paused}/></label>
+              <label>Break (min)<input name="break" type="number" min="1" max="60" step="1" required defaultValue={durations.Break/60000} disabled={isRunning || paused}/></label>
+              <button type="submit" disabled={isRunning || paused}>Apply</button>
+              {(isRunning || paused) && <p>Reset the timer or finish the session to change duration.</p>}
+            </form>
+          </details>
+          </div>
+          {dial}
+          {focusView && powerState!=="off" && <FocusPulseControls signal={focusAudio} enabled={powerState==="on"}/>}
+          <div className="today">
+            <small>Today</small>
+            <div className="stats" aria-live="polite">
+              <div><b>{daily.length}</b> Sessions</div>
+              <div><b>{daily.reduce((sum,session)=>sum+sessionMinutes(session),0)}</b> Minutes</div>
+            </div>
+        {/* PROGRESS */}
+        <section className="progress-section">
+          <div className="progress-labels">
+            <span>
+              {completed} of {total} completed
+            </span>
+            <span>{progress}%</span>
+          </div>
+
+          <div className="progress-track">
+            <div
+              className="progress-fill"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </section>
+        <div className="today-target">
+          <div><span>Daily focus target</span><strong>{todayMinutes}/{goal} min</strong></div>
+          <div className="objective-track" role="progressbar" aria-label="Daily target overview" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(goal,todayMinutes)}><i style={{width:Math.min(100,todayMinutes/goal*100)+"%"}}/></div>
+          <small>{streak} day{streak===1?"":"s"} streak</small>
+        </div>
+
+          </div>
+        </section>
+        <details className="mission-log">
+          <summary><span>Mission log &amp; objectives</span><small>{week.reduce((s,d)=>s+d.minutes,0)} min this week</small></summary>
+          <div className="mission-objectives">
+            <div className="objective-main">
+              <div className="objective-heading"><h3>Daily objective</h3><b>{todayMinutes}/{goal} min</b></div>
+              <div className="objective-track" role="progressbar" aria-label="Daily focus target" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(goal,todayMinutes)}><i style={{width:Math.min(100,todayMinutes/goal*100)+"%"}}/></div>
+              <p>{todayMinutes>=goal?"Objective achieved.":(goal-todayMinutes)+" more minutes to reach your goal."} <span>{streak} day{streak===1?"":"s"} streak</span></p>
+            </div>
+            <form key={goal} className="goal-form" onSubmit={saveGoal}><label>Target (min)<input type="number" name="goal" min="5" max="720" step="1" required defaultValue={goal} aria-label="Daily focus goal in minutes"/></label><button type="submit">Set goal</button></form>
+            <div className="achievement-list" aria-label="Milestones">{achievements.map(a=><span key={a.label} data-earned={a.earned}>{a.earned?"✓":"○"} {a.label}</span>)}</div>
+            <p className="goal-note">Streaks reflect saved sessions at your current daily target.</p>
+          </div>
+          <div className="mission-grid">
+            <section aria-label="Weekly focus minutes">
+              <h3>Last 7 days</h3>
+              <div className="week-chart" role="list">{week.map(d=><div key={d.date} role="listitem" className="week-day" title={d.date+": "+d.minutes+" minutes"}><span>{d.minutes}</span><div className="bar-track"><i style={{height:(d.minutes/peakMinutes*100)+"%"}} /></div><small>{d.label}</small></div>)}</div>
+            </section>
+          </div>
+          <MissionHistory sessions={sessions} tasks={tasks} archive={focus.missions || []} today={todayKey} change={changeSession}/>
+        </details>
+        <section className="queue" id="queue">
+        <h2>Tasks <small>{total - completed} open / {dueSoon.length} due</small></h2>
+        <div className="add-row">
+          <input
+            value={taskText}
+            onChange={(e) => setTaskText(e.target.value)}
+            onKeyDown={(e) =>
+              e.key === "Enter" && addTask()
+            }
+            placeholder="What needs to get done?"
+            aria-label="New task"
+          />
+
+          <input className="task-due-input" type="date" aria-label="Due date (optional)" title="Optional due date" value={taskDue} onChange={e=>setTaskDue(e.target.value)}/>
+          <button className="add-button" onClick={addTask}>
+            + Add task
+          </button>
+        </div>
+
+        {/* FILTERS */}
+        <div className="tools-row">
+          <div className="filters">
+            {["All", "Today", "Active", "Completed"].map(
+              (item) => (
+                <button
+                  key={item} aria-pressed={filter === item}
+                  className={
+                    filter === item
+                      ? "filter-button selected"
+                      : "filter-button"
+                  }
+                  onClick={() => setFilter(item)}
+                >
+                  <span className="sweep-label">{item}</span>
+                </button>
+              )
+            )}
+          </div>
+        </div>
+
+        {/* TASK LIST */}
+        <ul className="task-list">{activeVisible.map(renderTask)}</ul>
+        {completedVisible.length>0 && <details className="completed-archive">
+          <summary><span>Completed tasks</span><small>{completedVisible.length} archived</small></summary>
+          <ul className="task-list">{completedVisible.map(renderTask)}</ul>
+        </details>}
         {/* EMPTY STATE */}
-        {visibleTasks.length === 0 && (
+        {activeVisible.length === 0 && (
           <div className="empty-state">
-            {tasks.length === 0 ? (
+            {completedVisible.length>0 ? <><p>All caught up.</p><span>Completed tasks are archived below the working queue.</span></> : tasks.length === 0 ? (
               <>
                 <div className="empty-icon">◎</div>
                 <p>Your list is clear.</p>
