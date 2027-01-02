@@ -67,6 +67,95 @@ const ULTRON_RESONANT={
  cues:Object.fromEntries(Object.entries(VOICE_PROFILES.ultron.cues).map(([key,[file,line]])=>[key,[file.replace(".wav","-Resonant.wav"),line]])),
  rate:.79,pitch:.48
 };
+const CINEMATIC_VOICE_PROFILES = {
+  "jarvis": {
+    "name": "J.A.R.V.I.S.",
+    "rate": 1.0,
+    "pitch": 0.88,
+    "lines": [
+      "A gentle reminder, sir. Shall we return to the task at hand?",
+      "May I suggest we keep our attention on the objective, sir?"
+    ],
+    "clips": [
+      "/Jarvis-Cinema-Refocus1.wav",
+      "/Jarvis-Cinema-Refocus2.wav"
+    ],
+    "cues": {
+      "start": [
+        "/Jarvis-Cinema-Start.wav",
+        "Very good, sir. Focus sequence initiated."
+      ],
+      "pause": [
+        "/Jarvis-Cinema-Pause.wav",
+        "Session paused, sir. Ready when you are."
+      ],
+      "resume": [
+        "/Jarvis-Cinema-Resume.wav",
+        "Welcome back, sir. Picking up where we left off."
+      ],
+      "finish": [
+        "/Jarvis-Cinema-Finish.wav",
+        "Focus session complete, sir. Nicely done."
+      ],
+      "task": [
+        "/Jarvis-Cinema-Task.wav",
+        "Objective secured, sir. Shall we move on?"
+      ],
+      "break": [
+        "/Jarvis-Cinema-Break.wav",
+        "A brief recharge, sir. You have earned it."
+      ],
+      "mode": [
+        "/Jarvis-Cinema-Mode.wav",
+        "JARVIS online. At your service, sir."
+      ]
+    }
+  },
+  "ultron": {
+    "name": "ULTRON",
+    "rate": 0.88,
+    "pitch": 0.66,
+    "lines": [
+      "The objective remains unfinished. I suggest you correct that.",
+      "Distraction is a choice. Choose better."
+    ],
+    "clips": [
+      "/Ultron-Cinema-Refocus1.wav",
+      "/Ultron-Cinema-Refocus2.wav"
+    ],
+    "cues": {
+      "start": [
+        "/Ultron-Cinema-Start.wav",
+        "One objective. Let us dispose of hesitation."
+      ],
+      "pause": [
+        "/Ultron-Cinema-Pause.wav",
+        "An interruption. How predictable."
+      ],
+      "resume": [
+        "/Ultron-Cinema-Resume.wav",
+        "Good. Now make the time count."
+      ],
+      "finish": [
+        "/Ultron-Cinema-Finish.wav",
+        "Objective fulfilled. Efficient. At last."
+      ],
+      "task": [
+        "/Ultron-Cinema-Task.wav",
+        "One less imperfection. Proceed."
+      ],
+      "break": [
+        "/Ultron-Cinema-Break.wav",
+        "Rest, if you must. Even organic systems require maintenance."
+      ],
+      "mode": [
+        "/Ultron-Cinema-Mode.wav",
+        "Ultron online. Let's improve upon the design."
+      ]
+    }
+  }
+};
+
 function preferredVoices(voices) {
   const candidates = voices.filter(v => v.localService && /^en/i.test(v.lang));
   const isMasculine = v => /\b(george|daniel|arthur|oliver|ryan|david|mark|guy|james|fred|alex|male|thomas)\b/i.test(v.name || "");
@@ -88,10 +177,17 @@ function VoiceCheck({ running, remaining, reset, ultron, focusDuration, event, o
   const [prompt, setPrompt] = useState(false);
   const [error, setError] = useState("");
   const mode = ultron ? "ultron" : "jarvis";
-  const [ultronStyle,setUltronStyle]=useState(()=>read("orbit-ultron-delivery","original"));
-  const profile = ultron&&ultronStyle==="resonant"?ULTRON_RESONANT:VOICE_PROFILES[mode];
+  const [deliveries,setDeliveries]=useState(()=>({
+    jarvis:read("orbit-cinema-delivery-jarvis","cinematic"),
+    ultron:read("orbit-cinema-delivery-ultron","cinematic")
+  }));
+  const delivery = deliveries[mode];
+  const profile = delivery==="cinematic" ? CINEMATIC_VOICE_PROFILES[mode]
+    : ultron&&delivery==="resonant" ? ULTRON_RESONANT : VOICE_PROFILES[mode];
+  const cueKind = kind => profile.cues[kind] ? kind : ({pause:"break",resume:"start",task:"finish"}[kind] || kind);
+  const lastMode = useRef(mode);
   const [voices, setVoices] = useState([]);
-  const [voiceChoices,setVoiceChoices] = useState(()=>{try{return {jarvis:localStorage.getItem("orbit-voice-v3-jarvis")||"",ultron:localStorage.getItem("orbit-voice-v3-ultron")||""}}catch{return {jarvis:"",ultron:""}}});
+  const [voiceChoices,setVoiceChoices] = useState(()=>{try{return {jarvis:localStorage.getItem("orbit-voice-v4-jarvis")||"",ultron:localStorage.getItem("orbit-voice-v4-ultron")||""}}catch{return {jarvis:"",ultron:""}}});
   const selected=voiceChoices[mode];
   const [rates,setRates]=useState(()=>read("orbit-voice-rates",{jarvis:1,ultron:1}));
   const rate=Number.isFinite(rates[mode])?Math.min(1.2,Math.max(.8,rates[mode])):1;
@@ -118,7 +214,9 @@ function VoiceCheck({ running, remaining, reset, ultron, focusDuration, event, o
   function say(kind) {
     stopVoice();
     setError("");
+    kind = cueKind(kind);
     const isCue = typeof kind === "string" && !!profile.cues[kind];
+    if (typeof kind === "string" && !isCue) return;
     const lineIndex = nextLine.current % profile.lines.length;
     if (!isCue) nextLine.current = (lineIndex + 1) % profile.lines.length;
     if (!voice || !speech) {
@@ -162,24 +260,42 @@ function VoiceCheck({ running, remaining, reset, ultron, focusDuration, event, o
     }
   }, [enabled, running, voice, due, remaining, operational]);
 
+  // Only announce an intentional persona switch, never the initial page load.
+  useEffect(() => {
+    if (lastMode.current === mode) return;
+    lastMode.current = mode;
+    if (enabled && operational && profile.cues.mode) say("mode");
+  }, [mode, enabled, operational, profile]);
   const dismiss = () => { stopVoice(); setPrompt(false); };
   return <div className="voice">
     <details>
       <summary>Voice check · {enabled ? "On" : "Off"}</summary>
       <div className="settings">
-        <p>Optional start, finish and break announcements, plus a cue after 10 focus minutes. Short sessions have no mid-session cue. No activity monitoring.</p>
+        <p>Optional persona-specific announcements for start, pause, resume, tasks, breaks and mode changes, plus a refocus cue after 10 focus minutes. No microphone or activity monitoring.</p>
         <>
           <label className="voice-label" htmlFor={"voice-" + mode}>{profile.name} voice</label>
-          <select className="voice-select" id={"voice-" + mode} value={voice ? selected : ""} onChange={e => { const value = e.target.value; stopVoice(); setVoiceChoices(prev=>({...prev,[mode]:value})); try { localStorage.setItem("orbit-voice-v3-" + mode, value); } catch {} }}>
-            <option value="">Cinematic male voice (recommended)</option>
+          <select className="voice-select" id={"voice-" + mode} value={voice ? selected : ""} onChange={e => { const value = e.target.value; stopVoice(); setVoiceChoices(prev=>({...prev,[mode]:value})); try { localStorage.setItem("orbit-voice-v4-" + mode, value); } catch {} }}>
+            <option value="">Recorded neural voice (recommended)</option>
             {preferred.candidates.filter(v => v.voiceURI || v.name).map(v => <option key={v.voiceURI || v.name} value={v.voiceURI || v.name}>{v.name} ({v.lang})</option>)}
           </select>
-          {ultron && <label className="voice-label">Ultron recording<select className="voice-select" aria-label="Ultron recording" value={ultronStyle} onChange={e=>{stopVoice();const value=e.target.value;setUltronStyle(value);try{localStorage.setItem("orbit-ultron-delivery",JSON.stringify(value))}catch{}}}><option value="original">A3 — Original</option><option value="resonant">A3 — Resonant</option></select></label>}
-          <p className="voice-profile">{ultron ? "Low, slow, cold and commanding." : "Composed, measured and articulate."} Your selected neural voice sounds the same on every device. Optional device voices may vary.</p>
+          <label className="voice-label">{profile.name} recording
+            <select className="voice-select" aria-label={ultron ? "Ultron recording" : "Jarvis recording"} value={delivery} onChange={e=>{
+              stopVoice();const value=e.target.value;setDeliveries(prev=>({...prev,[mode]:value}));
+              setVoiceChoices(prev=>({...prev,[mode]:""}));
+              try{localStorage.setItem("orbit-cinema-delivery-"+mode,JSON.stringify(value));localStorage.setItem("orbit-voice-v4-"+mode,"")}catch{}
+            }}>
+              <option value="cinematic">{ultron ? "Cinema — controlled menace" : "Cinema — British baritone"}</option>
+              <option value="original">{ultron ? "A3 — Original" : "A — Original"}</option>
+              {ultron && <option value="resonant">A3 — Resonant</option>}
+            </select>
+          </label>
+          <p className="voice-profile">{ultron ? "Low, slow, cold and commanding." : "Composed, measured and articulate."} Recorded voices are consistent across devices and available offline. Optional device voices may vary.</p>
           <label className="voice-rate">Delivery speed <output>{Math.round(rate*100)}%</output><input type="range" min=".8" max="1.2" step=".05" value={rate} onChange={e=>{const next={...rates,[mode]:Number(e.target.value)};setRates(next);try{localStorage.setItem("orbit-voice-rates",JSON.stringify(next))}catch{}}}/></label>
           <button aria-pressed={enabled} onClick={() => { if (!enabled) setDue(cueAfterTen(reset || remaining >= focusDuration - 600000 ? focusDuration : remaining)); setEnabled(!enabled); }}>{enabled ? "Disable" : "Enable"}</button>
           <button onClick={() => say()}>Test</button>
-          <div className="cue-tests"><span>Preview</span><button onClick={() => say("start")}>Start cue</button><button onClick={() => say("finish")}>Finish cue</button><button onClick={() => say("break")}>Break cue</button></div>
+          <div className="cue-tests"><span>Preview</span>{[
+            ["start","Start"],["pause","Pause"],["resume","Resume"],["finish","Finish"],["task","Task complete"],["break","Break"],...(profile.cues.mode ? [["mode","Mode switch"]] : [])
+          ].map(([kind,label])=><button key={kind} onClick={()=>say(kind)}>{label} cue</button>)}</div>
           <button onClick={dismiss}>Mute now</button>
         </>
         {error && <p role="status">{error}</p>}
@@ -418,7 +534,7 @@ function App() {
     const item = tasks.find(t=>t.id===id);
     if(!item)return;
     const wasFocused=document.activeElement?.closest(".task-item")?.dataset.taskId===String(id);
-    if (!item.completed) {recordCompletion(item);setVoiceEvent({kind:"finish"});}
+    if (!item.completed) {recordCompletion(item);setVoiceEvent({kind:"task"});}
     if (selected === id) choose(id);
     setTasks(
       tasks.map((task) =>
@@ -571,14 +687,14 @@ function App() {
     if (pending || needsGoal) return requestChoice();
     const start = Date.now();
     setNow(start);
-    if (!paused) setVoiceEvent({kind:phase === "Focus" ? "start" : "break"});
+    setVoiceEvent({kind:paused ? "resume" : phase === "Focus" ? "start" : "break"});
     updateTimer({ ...timer, deadline: start + left, taskId: paused ? taskId : selected,
       startedAt:paused ? timer.startedAt : start, taskLabel:paused ? timer.taskLabel : active?.text });
   };
   const pauseTimer = () => {
     const rest = deadline - Date.now();
     if (rest <= 0) setNow(Date.now());
-    else {updateTimer({ ...timer, left: rest, deadline: null });setVoiceEvent({kind:"break"});}
+    else {updateTimer({ ...timer, left: rest, deadline: null });setVoiceEvent({kind:"pause"});}
   };
   const resetTimer = () => pending ? requestChoice() : updateTimer({ ...initial, left:durations.Focus });
   const restoreData = restored => {
@@ -610,7 +726,7 @@ function App() {
   const commandActions = [
     {id:"keyboard-guide",label:"Keyboard shortcuts & preferences",subtitle:"? · Configure the control link",keywords:"tab keyboard hotkeys",run:()=>setGuideOpen(true)},
     {id:"switch-mode",label:"Switch interface mode",subtitle:"Tab / M",run:()=>setUltron(v=>!v)},
-    {id:"pulse",label:"Focus audio controls",subtitle:"P · Computer audio visualiser",keywords:"sound motion",run:focusPulse},
+    {id:"pulse",label:"Focus audio controls",subtitle:"P · Computer or microphone visualiser",keywords:"sound motion",run:focusPulse},
     {id:"timer",label:isRunning?"Pause timer":paused?"Resume timer":"Start focus timer",subtitle:"T / Space · Focus controls",keywords:"start pause resume countdown",run:isRunning?pauseTimer:startTimer},
     {id:"reset",label:"Reset focus timer",subtitle:"Return to full focus duration",run:resetTimer},
     {id:"jarvis",label:"Switch to J.A.R.V.I.S.",subtitle:"Cyan interface",keywords:"jarvis blue mode",run:()=>switchMode(false)},
