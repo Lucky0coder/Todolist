@@ -7,6 +7,7 @@ export default function FocusPulseControls({signal,enabled=true}){
  const release=(resource)=>{
   if(!resource)return;
   cancelAnimationFrame(resource.raf);
+  resource.visibilityCancel?.();
   resource.stream?.getTracks().forEach(track=>{track.onended=null;track.stop()});
   resource.context?.close().catch(()=>{});
  };
@@ -16,7 +17,7 @@ export default function FocusPulseControls({signal,enabled=true}){
  }
  useEffect(()=>{
   mounted.current=true;try{sessionStorage.removeItem("orbit-windows-key")}catch{}
-  const hidden=()=>{const r=resources.current;if(document.hidden&&r?.kind==="mic"){stop("Microphone stopped when Focus lost visibility.");return}if(!document.hidden&&r?.connected&&r.context&&r.context.state!=="running")r.context.resume().catch(()=>{})};
+  const hidden=()=>{const r=resources.current;if(document.hidden&&r?.kind==="mic"&&r.connected){stop("Microphone stopped when Focus lost visibility.");return}if(!document.hidden&&r?.connected&&r.context&&r.context.state!=="running")r.context.resume().catch(()=>{})};
   document.addEventListener("visibilitychange",hidden);
   return ()=>{mounted.current=false;document.removeEventListener("visibilitychange",hidden);stop()};
  },[]);
@@ -35,10 +36,23 @@ export default function FocusPulseControls({signal,enabled=true}){
    if(!Context)throw new Error("Audio analysis is not supported in this browser.");
    resource.context=new Context();
    resource.context.resume().catch(()=>{});
-   const stream=kind==="mic"?await media.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false},video:false}):await media.getDisplayMedia({video:true,audio:{suppressLocalAudioPlayback:false},systemAudio:"include"});
+   const stream=kind==="mic"?await media.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false}):await media.getDisplayMedia({video:true,audio:{suppressLocalAudioPlayback:false},systemAudio:"include"});
    resource.stream=stream;
    if(!mounted.current||request!==generation.current){release(resource);return}
-   if(kind==="mic"&&document.hidden){stop("Microphone stopped when Focus lost visibility.");return}
+   // Native permission UI may temporarily hide the window. On grant, wait
+   // briefly for visibility with input disabled; no hidden analysis.
+   if(kind==="mic"&&document.hidden){
+    stream.getAudioTracks().forEach(t=>{t.enabled=false});
+    await new Promise(resolve=>{
+      let timeout; const finish=()=>{clearTimeout(timeout);document.removeEventListener("visibilitychange",visible);resource.visibilityCancel=null;resolve()};
+      const visible=()=>{if(!document.hidden)finish()};
+      resource.visibilityCancel=finish;document.addEventListener("visibilitychange",visible);
+      timeout=setTimeout(finish,1500);visible();
+    });
+    if(!mounted.current||request!==generation.current){release(resource);return}
+    if(document.hidden){stop("Microphone stopped when Focus lost visibility.");return}
+    stream.getAudioTracks().forEach(t=>{t.enabled=true});
+   }
    // Keep permitted companion video track alive for Chromium system audio; never read, display, record or transmit video.
    const track=stream.getAudioTracks()[0];
    if(!track||track.readyState==="ended"){stop(kind==="mic"?"No microphone input was available.":"No audio was shared. Enable Share audio when selecting the source.");return}
@@ -54,7 +68,7 @@ export default function FocusPulseControls({signal,enabled=true}){
     if(!mounted.current||request!==generation.current)return;
     analyser.getFloatTimeDomainData(pcm);analyser.getByteFrequencyData(freq);
     let sum=0;for(const x of pcm)sum+=x*x;
-    const rms=Math.sqrt(sum/pcm.length),level=Math.min(1,Math.sqrt(Math.max(0,rms-.0007)*18));
+    const rms=Math.sqrt(sum/pcm.length),level=Math.min(1,Math.sqrt(Math.max(0,rms-(kind==="mic"?.00015:.0007))*(kind==="mic"?42:18)));
     const data=signal.current;data.level+=(level-data.level)*(level>data.level?.60:.17);
     for(let i=0;i<12;i++){
       const lo=Math.max(1,Math.round(40*Math.pow(100,i/12)*analyser.fftSize/ctx.sampleRate));
@@ -68,7 +82,10 @@ export default function FocusPulseControls({signal,enabled=true}){
    frame();
   }catch(error){
    if(request!==generation.current){release(resource);return}
-   stop(error.name==="NotAllowedError"?"Permission declined or cancelled.":error.message||"Audio source unavailable.");
+   stop(kind==="mic"&&error.name==="NotAllowedError"?"Microphone permission declined or blocked. Allow microphone access in this site's browser settings and retry."
+     :kind==="mic"&&error.name==="NotFoundError"?"No microphone detected. Check Windows sound input."
+     :kind==="mic"&&error.name==="NotReadableError"?"Microphone unavailable. Check Windows sound input or close apps using the microphone."
+     :error.name==="NotAllowedError"?"Permission declined or cancelled.":error.message||"Audio source unavailable.");
   }
  }
  const active=state==="computer"||state==="mic",computerSupported=Boolean(navigator.mediaDevices?.getDisplayMedia),micSupported=Boolean(navigator.mediaDevices?.getUserMedia);
